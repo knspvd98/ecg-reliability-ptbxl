@@ -1,4 +1,14 @@
-# ECG Reliability on PTB-XL
+<div align="center">
+  <h1>ECG Reliability <sub>PTB-XL</sub></h1>
+  <p>Signals · Calibration · Robustness · Explainability</p>
+  <p>
+    <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10 or newer">
+    <img src="https://img.shields.io/badge/PyTorch-a34e39?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="PyTorch">
+    <a href="https://physionet.org/content/ptb-xl/1.0.3/"><img src="https://img.shields.io/badge/PTB--XL-1.0.3-596d93?style=flat-square" alt="PTB-XL 1.0.3"></a>
+    <a href="https://doi.org/10.37943/WWSQ922"><img src="https://img.shields.io/badge/Paper-DOI-4b6e8c?style=flat-square&amp;logo=doi&amp;logoColor=white" alt="Published study DOI"></a>
+  </p>
+  <p><a href="#research-workbench">Workbench</a> · <a href="#evaluation-design">Evaluation design</a> · <a href="#run-locally">Quick start</a> · <a href="#publication-and-license">Publication</a></p>
+</div>
 
 A research pipeline and local workbench for evaluating multi-label classifiers on [PTB-XL v1.0.3](https://physionet.org/content/ptb-xl/1.0.3/). It measures discrimination, checks whether predicted probabilities are calibrated, and evaluates when a model should abstain. It also measures how signal perturbations change predictions and where models disagree.
 
@@ -8,7 +18,14 @@ The workbench reads saved experiment runs and can use local checkpoints for live
 
 [![Signal Explorer showing 12 ECG leads, baseline wander, and the record inspector](docs/screenshots/01_signal_explorer.png)](docs/screenshots/01_signal_explorer.png)
 
-[Experiment Explorer](docs/screenshots/02_experiment_explorer.png) · [Reliability Analysis](docs/screenshots/03_reliability_analysis.png) · [Robustness Lab](docs/screenshots/04_robustness_lab.png) · [Explainability and Failure Analysis](docs/screenshots/05_explainability_failures.png)
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/03_reliability_analysis.png"><img src="docs/screenshots/03_reliability_analysis.png" alt="Reliability workbench with calibration diagrams, selective risk and per-class metrics."></a><br><b>Reliability analysis</b><br><sub>Inspect calibration, class-level metrics and abstention policies.</sub></td>
+<td width="50%"><a href="docs/screenshots/04_robustness_lab.png"><img src="docs/screenshots/04_robustness_lab.png" alt="Robustness laboratory comparing ECG models under signal perturbations."></a><br><b>Robustness lab</b><br><sub>Compare predictions as signal conditions change.</sub></td>
+</tr>
+</table>
+
+[Experiment Explorer](docs/screenshots/02_experiment_explorer.png) · [Explainability and Failure Analysis](docs/screenshots/05_explainability_failures.png)
 
 The screenshots show a local run with synthetic ECG signals. Its metrics are for software verification only.
 
