@@ -1,7 +1,3 @@
-/* Hairline isometric 3-channel ECG lead stack for workbench empty state.
-   Follows Hairline geometry: 2:1 isometric projection, rounded prism hulls,
-   single-stroke highlight (sil / lo / hi), static rest-pose hit testing,
-   damped spring motion, and zero animation when settled or reduced motion. */
 (function () {
   "use strict";
 
