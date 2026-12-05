@@ -199,7 +199,8 @@ body {
 .dot-err { background: var(--sem-err); }
 .dot-accent { background: var(--accent); }
 
-/* ---------- CONTROLS & SEGMENTED TOGGLES (21st recessed track) ---------- */
+/* ---------- CONTROLS & SEGMENTED TOGGLES ---------- */
+select::picker-icon { display: none; }
 .ctrl-select, .ctrl-input {
   height: 28px;
   padding: 0 8px;
@@ -273,19 +274,17 @@ input[type="checkbox"] { accent-color: var(--accent); }
 
 .seg-group {
   display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  background: var(--bg-subtle);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--bg-canvas);
 }
 .seg-btn {
   appearance: none;
-  height: 22px;
+  height: 26px;
   padding: 0 8px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border: none;
+  border-right: 1px solid var(--hairline);
   background: transparent;
   color: var(--ink-2);
   font-family: var(--sans);
@@ -293,17 +292,16 @@ input[type="checkbox"] { accent-color: var(--accent); }
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
 }
+.seg-btn:last-child { border-right: none; }
 .seg-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--ink); }
 .seg-btn.active {
-  background: var(--bg-canvas);
-  border-color: var(--hairline);
+  background: var(--bg-selected);
   color: var(--accent);
   font-weight: 600;
-  box-shadow: var(--shadow-xs);
 }
-.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.seg-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .seg-btn:disabled { color: var(--ink-3); background: transparent; cursor: default; }
 
 .range-inline {
@@ -562,7 +560,6 @@ table.sci-table td.num, table.sci-table th.num { text-align: right; white-space:
 table.sci-table tr.clickable { cursor: pointer; }
 table.sci-table tr.clickable:hover td { background: var(--bg-hover); }
 table.sci-table tr.selected td { background: var(--bg-selected); }
-table.sci-table tr.selected td:first-child { box-shadow: inset 2px 0 0 var(--accent); }
 
 /* ---------- DEFINITION LISTS ---------- */
 .dl-compact {
