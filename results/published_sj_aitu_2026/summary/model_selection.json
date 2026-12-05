@@ -1,0 +1,44 @@
+{
+  "available_metrics": {
+    "inceptiontime": {
+      "test": {
+        "macro_auprc": 0.7749657333679776,
+        "macro_auroc": 0.9082440697887852
+      },
+      "val": {
+        "macro_auprc": 0.7715944680810285,
+        "macro_auroc": 0.9101215410682679
+      }
+    },
+    "resnet1d": {
+      "test": {
+        "macro_auprc": 0.7745585273759966,
+        "macro_auroc": 0.9110064732775001
+      },
+      "val": {
+        "macro_auprc": 0.7772562508615202,
+        "macro_auroc": 0.9142707041025983
+      }
+    },
+    "tcn": {
+      "test": {
+        "macro_auprc": 0.7751060354049851,
+        "macro_auroc": 0.9103930889230518
+      },
+      "val": {
+        "macro_auprc": 0.7746072841239995,
+        "macro_auroc": 0.9129001217641133
+      }
+    }
+  },
+  "candidates": [
+    "resnet1d",
+    "inceptiontime",
+    "tcn"
+  ],
+  "selected_deep_model": "resnet1d",
+  "selection_rule": "primary=validation_macro_auroc secondary=validation_macro_auprc fallback=test_macro_auroc_if_validation_missing",
+  "selection_source": "validation",
+  "timestamp": "2026-04-29T14:18:40.600551",
+  "warnings": []
+}

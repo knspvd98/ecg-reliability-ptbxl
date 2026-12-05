@@ -1,0 +1,28 @@
+{
+  "augmentation_config": {
+    "amplitude_scale_max": 1.1,
+    "amplitude_scale_min": 0.9,
+    "amplitude_scaling_prob": 0.2,
+    "baseline_wander_amplitude": 0.03,
+    "baseline_wander_frequency_max_hz": 0.5,
+    "baseline_wander_frequency_min_hz": 0.15,
+    "baseline_wander_prob": 0.15,
+    "enabled": true,
+    "gaussian_noise_prob": 0.2,
+    "gaussian_noise_std": 0.01,
+    "lead_dropout_group_prob": 0.06,
+    "lead_dropout_single_prob": 0.12,
+    "sampling_rate": 100
+  },
+  "clean_macro_auprc": 0.7768529448666074,
+  "clean_macro_auroc": 0.9133401811197513,
+  "evaluation_mode": "validation_full",
+  "max_parallel_profiles_requested": 4,
+  "mild_stress_penalty": 0.0016126441267142466,
+  "n_records": 2146,
+  "profile_name": "stronger_dropout_regularization",
+  "selection_objective": 1.5746891827960017,
+  "selection_rule": "maximize clean_macro_auroc + clean_macro_auprc minus weighted validation stress penalties",
+  "serial_gpu_train_policy": true,
+  "severe_dropout_penalty": 0.11389129906364298
+}

@@ -62,7 +62,7 @@ The default 100 Hz records cannot resolve 60 Hz mains interference without alias
 
 ## Publication and license
 
-The published study used the original stage scripts; machine-readable snapshots of the published SJ-AITU tables are archived under [`results/published_sj_aitu_2026/`](results/published_sj_aitu_2026/manifest.json). The experiment registry, extended evaluation, and workbench are later additions.
+Full-precision tables, aggregate summaries, and SHA-256 checksums from the verified 2026-04-29 RTX A5000 PTB-XL claim run are archived under [`results/published_sj_aitu_2026/`](results/published_sj_aitu_2026/manifest.json) (see [`SHA256SUMS.txt`](results/published_sj_aitu_2026/SHA256SUMS.txt)). Raw waveform caches and row-level external predictions are omitted from git; trained checkpoints (`best.pt`, `model.pkl`), calibrators, and figure exports are packaged for GitHub Releases. The experiment registry, extended evaluation, and workbench build on top of the original stage pipeline.
 
 Dias Konyspayev, Batyrkhan Kuzenbayev, Nurlybay Abatov, and Dinara Alippayeva. “Reliability-Aware Artificial Intelligence for Multilabel Electrocardiogram Diagnosis.” *Scientific Journal of Astana IT University*, vol. 27, no. 3, pp. 66–78, 2026. [DOI](https://doi.org/10.37943/WWSQ922)
 

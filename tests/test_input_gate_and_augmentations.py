@@ -158,13 +158,30 @@ def test_base_config_and_published_sj_aitu_snapshot_integrity() -> None:
     snap_dir = Path("results/published_sj_aitu_2026")
     manifest = json.loads((snap_dir / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["doi"] == "10.37943/WWSQ922"
-    assert manifest["provenance"] == "published_paper_snapshot"
-    for rel in manifest["files"]:
+    assert manifest["provenance"] == "verified_runpod_claim_artifacts_2026_04_29"
+    for rel in manifest["files"] + manifest["full_precision_tables"] + manifest["aggregate_summaries"]:
         path = snap_dir / rel
         assert path.exists(), f"Missing published snapshot file: {path}"
     t5 = pd.read_csv(snap_dir / "table_5_gated_decision_effect.csv")
     assert set(t5["perturbation"]) >= {"lead_dropout_single", "random_1_lead_dropout", "partial_flatline"}
     assert float(t5.loc[t5["perturbation"] == "partial_flatline", "gate_rejection_rate"].iloc[0]) == 0.0
+
+    # Verify SHA256SUMS.txt integrity and zero local path leaks
+    import hashlib
+
+    checksum_lines = [
+        line.strip()
+        for line in (snap_dir / "SHA256SUMS.txt").read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    assert len(checksum_lines) >= 30
+    for line in checksum_lines:
+        expected_hex, rel_path = line.split("  ", 1)
+        target = snap_dir / rel_path
+        assert target.exists(), f"Checksum target missing: {rel_path}"
+        assert hashlib.sha256(target.read_bytes()).hexdigest() == expected_hex
+        text = target.read_text(encoding="utf-8", errors="ignore")
+        assert "/Users/" not in text and "/workspace/" not in text, f"Local path leak in {rel_path}"
 
 
 def test_runner_and_workbench_emit_live_and_batch_input_gate(tmp_path: Path) -> None:

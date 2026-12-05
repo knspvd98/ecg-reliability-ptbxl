@@ -47,6 +47,41 @@ AUGMENTATION_PROFILES: dict[str, dict[str, Any]] = {
             {"name": "partial_flatline", "fraction": 0.4, "prob": 0.2},
         ],
     },
+    "no_augmentation": {
+        "description": "Published SJ-AITU sweep baseline without augmentation.",
+        "p": 0.0,
+        "ops": [],
+    },
+    "current_profile": {
+        "description": "Published SJ-AITU baseline augmentation profile (noise std 0.01, gain 0.9-1.1, single/group lead dropout).",
+        "p": 1.0,
+        "ops": [
+            {"name": "gaussian_noise", "std": 0.01, "prob": 0.2},
+            {"name": "amplitude_scaling", "scale_min": 0.9, "scale_max": 1.1, "prob": 0.2},
+            {"name": "baseline_wander", "amplitude": 0.03, "frequency_hz": 0.33, "prob": 0.15},
+            {"name": "lead_dropout_random", "num_leads": 1, "prob": 0.08},
+        ],
+    },
+    "stronger_signal_regularization": {
+        "description": "Published SJ-AITU stronger waveform noise/wander/scaling regularization profile.",
+        "p": 1.0,
+        "ops": [
+            {"name": "gaussian_noise", "std": 0.01, "prob": 0.3},
+            {"name": "amplitude_scaling", "scale_min": 0.9, "scale_max": 1.1, "prob": 0.25},
+            {"name": "baseline_wander", "amplitude": 0.03, "frequency_hz": 0.33, "prob": 0.25},
+            {"name": "lead_dropout_random", "num_leads": 1, "prob": 0.08},
+        ],
+    },
+    "stronger_dropout_regularization": {
+        "description": "Published SJ-AITU validation-selected profile with stronger lead-dropout regularization.",
+        "p": 1.0,
+        "ops": [
+            {"name": "gaussian_noise", "std": 0.01, "prob": 0.2},
+            {"name": "amplitude_scaling", "scale_min": 0.9, "scale_max": 1.1, "prob": 0.2},
+            {"name": "baseline_wander", "amplitude": 0.03, "frequency_hz": 0.33, "prob": 0.15},
+            {"name": "lead_dropout_random", "num_leads": 1, "prob": 0.12},
+        ],
+    },
 }
 
 
