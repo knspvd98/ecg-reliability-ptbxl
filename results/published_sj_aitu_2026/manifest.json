@@ -1,0 +1,30 @@
+{
+  "provenance": "published_paper_snapshot",
+  "citation": "Dias Konyspayev, Batyrkhan Kuzenbayev, Nurlybay Abatov, and Dinara Alippayeva. Reliability-Aware Artificial Intelligence for Multilabel Electrocardiogram Diagnosis. Scientific Journal of Astana IT University, vol. 27, no. 3, pp. 66-78, 2026.",
+  "doi": "10.37943/WWSQ922",
+  "dataset": {
+    "internal": "PTB-XL v1.0.3",
+    "retained_records": 21388,
+    "train_folds": [1, 2, 3, 4, 5, 6, 7, 8],
+    "val_fold": 9,
+    "test_fold": 10,
+    "test_records": 2158,
+    "external_binary_sources": ["georgia", "chapman_shaoxing"]
+  },
+  "selected_model": "resnet1d",
+  "selected_calibrator": "isotonic",
+  "input_gate": {
+    "zero_fraction_threshold": 0.98,
+    "min_lead_std": 1e-6,
+    "max_missing_leads": 0
+  },
+  "reproduction_note": "These files are machine-readable snapshots of tables reported in the published SJ-AITU article. Re-running from raw PTB-XL and Challenge 2020/2021 waveforms requires downloading those datasets under their PhysioNet terms and running runpod/claim_run_ptbxl.sh.",
+  "files": [
+    "table_1_validation_selection.csv",
+    "table_2_test_model_comparison.csv",
+    "table_3_resnet1d_per_class.csv",
+    "table_4_calibration_comparison.csv",
+    "table_5_gated_decision_effect.csv",
+    "selective_and_external_summary.json"
+  ]
+}

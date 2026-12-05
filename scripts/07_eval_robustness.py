@@ -16,6 +16,7 @@ from ecg_reliability.calibration.apply import apply_calibrator, load_calibrator
 from ecg_reliability.data.dataset import CachedECGDataset
 from ecg_reliability.data.features import compute_engineered_features
 from ecg_reliability.decision.harm import weight_arrays
+from ecg_reliability.decision.input_gate import CompleteMissingLeadGateConfig
 from ecg_reliability.evaluation.model_selection import resolve_calibration_method, resolve_selected_model
 from ecg_reliability.evaluation.reports import save_json
 from ecg_reliability.evaluation.thresholding import sigmoid
@@ -25,6 +26,7 @@ from ecg_reliability.performance.runtime_profile import StageTimer, write_runtim
 from ecg_reliability.robustness.evaluate_robustness import (
     decision_layer_unavailable_payload,
     evaluate_decision_layer_under_perturbations,
+    evaluate_gated_decision_under_perturbations,
     evaluate_under_perturbations,
 )
 from ecg_reliability.robustness.perturbations import (
@@ -74,6 +76,13 @@ def main() -> None:
     parser.add_argument("--synthetic-smoke", action="store_true")
     parser.add_argument("--severity-suite", action="store_true", help="Evaluate full multi-severity ECG perturbation suite.")
     parser.add_argument("--nstdb-root", default=None, help="Optional local path to MIT-BIH Noise Stress Test Database.")
+    parser.add_argument(
+        "--max-records",
+        type=int,
+        default=None,
+        help="Optional cap on evaluated test records. Defaults to the full test fold unless debug_max_records is set.",
+    )
+    parser.add_argument("--n-bootstrap", type=int, default=500, help="Bootstrap draws for gated harm-difference CIs.")
     args = parser.parse_args()
 
     config = load_runtime_config(args.config, args.override)
@@ -90,11 +99,17 @@ def main() -> None:
         device = torch.device("cpu")
     if device.type == "cuda":
         torch.cuda.reset_peak_memory_stats(device)
-    limit = config["data"].get("debug_max_records")
+    debug_limit = config["data"].get("debug_max_records")
+    if args.max_records is not None:
+        eval_limit: int | None = int(args.max_records)
+    elif isinstance(debug_limit, int):
+        eval_limit = min(debug_limit, 64)
+    else:
+        eval_limit = None
     signals, labels = build_signal_batch(
         config["data"]["cache_manifest_path"],
         "test",
-        limit=min(limit, 64) if isinstance(limit, int) else 128,
+        limit=eval_limit,
     )
 
     if model_name == "xgboost":
@@ -122,15 +137,29 @@ def main() -> None:
     else:
         perturbations = {}
         rob_cfg = config["robustness"]["perturbations"]
+        seed = int(config["project"]["seed"])
         if rob_cfg["lead_dropout_single"]["enabled"]:
             perturbations["lead_dropout_single"] = {"lead_index": 0}
+        if rob_cfg.get("random_lead_dropout", {}).get("enabled", False):
+            for count in rob_cfg["random_lead_dropout"].get("counts", [1, 2, 3]):
+                perturbations[f"random_{int(count)}_lead_dropout"] = {
+                    "type": "lead_dropout_random",
+                    "num_leads": int(count),
+                    "seed": seed + int(count) * 1000,
+                }
         if rob_cfg["lead_dropout_group"]["enabled"]:
             for group in rob_cfg["lead_dropout_group"]["groups"]:
                 perturbations[f"lead_dropout_group_{group}"] = {"group": group}
+        if rob_cfg.get("partial_flatline", {}).get("enabled", False):
+            perturbations["partial_flatline"] = {
+                "type": "partial_flatline",
+                "fraction": float(rob_cfg["partial_flatline"].get("fraction", 0.5)),
+                "seed": seed + 5000,
+            }
         if rob_cfg["gaussian_noise"]["enabled"]:
             perturbations["gaussian_noise"] = {
                 "std": rob_cfg["gaussian_noise"]["std"],
-                "seed": int(config["project"]["seed"]),
+                "seed": seed,
             }
         if rob_cfg["baseline_wander"]["enabled"]:
             perturbations["baseline_wander"] = {
@@ -139,7 +168,11 @@ def main() -> None:
                 "sampling_rate": config["data"]["sampling_rate"],
             }
         if rob_cfg["amplitude_scaling"]["enabled"]:
-            perturbations["amplitude_scaling"] = {"scale": rob_cfg["amplitude_scaling"]["scale_min"]}
+            perturbations["amplitude_scaling"] = {
+                "scale_min": rob_cfg["amplitude_scaling"]["scale_min"],
+                "scale_max": rob_cfg["amplitude_scaling"].get("scale_max", rob_cfg["amplitude_scaling"]["scale_min"]),
+                "seed": seed + 7000,
+            }
         if rob_cfg.get("powerline_interference", {}).get("enabled", False):
             perturbations["powerline_interference"] = {
                 "amplitude": rob_cfg["powerline_interference"]["amplitude"],
@@ -150,7 +183,7 @@ def main() -> None:
             perturbations["muscle_noise"] = {
                 "snr_db": rob_cfg["muscle_noise"].get("snr_db", 12.0),
                 "sampling_rate": config["data"]["sampling_rate"],
-                "seed": int(config["project"]["seed"]),
+                "seed": seed,
             }
 
     stage_timings: dict[str, float] = {}
@@ -186,9 +219,32 @@ def main() -> None:
                     thresholds=thresholds,
                     abstain_cost=float(config["decision"]["abstain_cost"]),
                 )
+            gate_cfg_raw = config.get("decision", {}).get("input_gate", {"enabled": True})
+            if bool(gate_cfg_raw.get("enabled", True)):
+                gate_config = CompleteMissingLeadGateConfig.from_config(gate_cfg_raw)
+                with StageTimer("robustness_gated_decision_eval", stage_timings):
+                    gated_results = evaluate_gated_decision_under_perturbations(
+                        signals,
+                        labels,
+                        predict_calibrated_probabilities_fn,
+                        perturbations,
+                        fn_weights=fn_weights,
+                        fp_weights=fp_weights,
+                        thresholds=thresholds,
+                        abstain_cost=float(config["decision"]["abstain_cost"]),
+                        gate_config=gate_config,
+                        n_bootstrap=int(args.n_bootstrap),
+                        seed=int(config["project"]["seed"]),
+                    )
+            else:
+                gated_results = {"gate_enabled": False, "gated_decision_summary": []}
+
+    if not decision_results.get("decision_layer_available", False):
+        gated_results = {"gate_enabled": False, "gated_decision_summary": []}
 
     results["decision_layer_available"] = bool(decision_results["decision_layer_available"])
     results["decision_layer"] = decision_results
+    results["gated_decision_layer"] = gated_results
     results["warnings"] = warnings
     results["scientific_scope"] = "synthetic_stress_test_not_clinical_claim"
     results["nstdb_reference"] = load_nstdb_noise_reference(args.nstdb_root) if args.nstdb_root else MIT_BIH_NSTDB_REFERENCE
@@ -198,6 +254,8 @@ def main() -> None:
     save_json(out_dir / "results.json", results)
     pd.DataFrame(results.get("delta_summary", [])).to_csv(out_dir / "delta_summary.csv", index=False)
     pd.DataFrame(decision_results.get("decision_delta_summary", [])).to_csv(out_dir / "decision_delta_summary.csv", index=False)
+    if gated_results.get("gated_decision_summary"):
+        pd.DataFrame(gated_results["gated_decision_summary"]).to_csv(out_dir / "gated_decision_summary.csv", index=False)
     runtime_report = {
         "number_of_samples": int(len(signals)),
         "device": str(device),

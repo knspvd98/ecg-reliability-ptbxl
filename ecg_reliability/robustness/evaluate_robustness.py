@@ -5,10 +5,31 @@ from typing import Any
 
 import numpy as np
 
+from ecg_reliability.decision.input_gate import (
+    CompleteMissingLeadGateConfig,
+    evaluate_gated_selective_decision,
+)
 from ecg_reliability.decision.selective import evaluate_selective_policy
 from ecg_reliability.evaluation.calibration_metrics import compute_calibration_report
 from ecg_reliability.evaluation.metrics import compute_classification_metrics
 from ecg_reliability.robustness.perturbations import apply_perturbation
+
+
+def _apply_perturbation_batch(
+    signals: np.ndarray,
+    name: str,
+    kwargs: dict[str, Any],
+) -> np.ndarray:
+    """Apply a perturbation across a batch with deterministic per-record RNG streams."""
+    base_seed = kwargs.get("seed")
+    has_rng = kwargs.get("rng") is not None
+    perturbed_list = []
+    for idx, signal in enumerate(signals):
+        call_kwargs = dict(kwargs)
+        if not has_rng and base_seed is not None:
+            call_kwargs["seed"] = int(base_seed) + idx
+        perturbed_list.append(apply_perturbation(signal, name, **call_kwargs))
+    return np.stack(perturbed_list, axis=0)
 
 
 def _delta_summary(clean: dict[str, Any], perturbed: dict[str, Any]) -> dict[str, float]:
@@ -39,7 +60,7 @@ def evaluate_under_perturbations(
     }
     results = {"clean": clean, "delta_summary": []}
     for name, kwargs in perturbation_specs.items():
-        perturbed = np.stack([apply_perturbation(signal, name, **kwargs) for signal in signals], axis=0)
+        perturbed = _apply_perturbation_batch(signals, name, kwargs)
         probs = predict_proba_fn(perturbed)
         perturbed_result = {
             "classification": compute_classification_metrics(labels, probs),
@@ -121,7 +142,7 @@ def evaluate_decision_layer_under_perturbations(
         "decision_delta_summary": [],
     }
     for name, kwargs in perturbation_specs.items():
-        perturbed = np.stack([apply_perturbation(signal, name, **kwargs) for signal in signals], axis=0)
+        perturbed = _apply_perturbation_batch(signals, name, kwargs)
         probs = predict_probabilities_fn(perturbed)
         policy = evaluate_selective_policy(
             probs,
@@ -142,6 +163,86 @@ def evaluate_decision_layer_under_perturbations(
                 "perturbation": name,
                 "target_coverage": float(perturbed_summary["target_coverage"]),
                 **delta,
+            }
+        )
+    return results
+
+
+def _resolve_threshold_for_coverage(thresholds: dict[str, float], preferred_coverage: float = 0.95) -> tuple[float, float]:
+    if not thresholds:
+        raise ValueError("thresholds must not be empty.")
+    best_key = min(
+        thresholds.keys(),
+        key=lambda key: (abs(float(key) - preferred_coverage), float(key)),
+    )
+    return float(best_key), float(thresholds[best_key])
+
+
+def evaluate_gated_decision_under_perturbations(
+    signals: np.ndarray,
+    labels: np.ndarray,
+    predict_probabilities_fn: Callable[[np.ndarray], np.ndarray],
+    perturbation_specs: dict[str, dict[str, Any]],
+    *,
+    fn_weights: np.ndarray,
+    fp_weights: np.ndarray,
+    thresholds: dict[str, float],
+    abstain_cost: float,
+    preferred_coverage: float = 0.95,
+    gate_config: CompleteMissingLeadGateConfig | None = None,
+    n_bootstrap: int = 500,
+    ci_level: float = 0.95,
+    seed: int = 42,
+) -> dict[str, Any]:
+    """Evaluate complete-missing-lead gated vs. ungated expected harm across clean and perturbed records."""
+    target_cov, threshold = _resolve_threshold_for_coverage(thresholds, preferred_coverage=preferred_coverage)
+    clean_probs = predict_probabilities_fn(signals)
+    clean_eval = evaluate_gated_selective_decision(
+        signals,
+        clean_probs,
+        labels,
+        fn_weights=fn_weights,
+        fp_weights=fp_weights,
+        threshold=threshold,
+        abstain_cost=abstain_cost,
+        gate_config=gate_config,
+        n_bootstrap=n_bootstrap,
+        ci_level=ci_level,
+        seed=seed,
+    )
+    results: dict[str, Any] = {
+        "gate_enabled": True,
+        "target_coverage_used": float(target_cov),
+        "threshold_used": float(threshold),
+        "clean": clean_eval,
+        "gated_decision_summary": [
+            {
+                "perturbation": "clean",
+                **{k: v for k, v in clean_eval.items() if k != "gate_config"},
+            }
+        ],
+    }
+    for idx, (name, kwargs) in enumerate(perturbation_specs.items()):
+        perturbed = _apply_perturbation_batch(signals, name, kwargs)
+        probs = predict_probabilities_fn(perturbed)
+        eval_res = evaluate_gated_selective_decision(
+            perturbed,
+            probs,
+            labels,
+            fn_weights=fn_weights,
+            fp_weights=fp_weights,
+            threshold=threshold,
+            abstain_cost=abstain_cost,
+            gate_config=gate_config,
+            n_bootstrap=n_bootstrap,
+            ci_level=ci_level,
+            seed=int(seed) + idx + 1,
+        )
+        results[name] = eval_res
+        results["gated_decision_summary"].append(
+            {
+                "perturbation": name,
+                **{k: v for k, v in eval_res.items() if k != "gate_config"},
             }
         )
     return results

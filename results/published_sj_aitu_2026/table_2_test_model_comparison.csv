@@ -1,0 +1,5 @@
+model,selected,test_macro_auroc,auroc_ci90_low,auroc_ci90_high,test_macro_auprc,auprc_ci90_low,auprc_ci90_high,test_macro_f1
+xgboost,false,0.8195,0.8100,0.8285,0.6236,0.6069,0.6404,0.4828
+inceptiontime,false,0.9082,0.9015,0.9145,0.7750,0.7616,0.7883,0.7049
+tcn,false,0.9104,0.9030,0.9168,0.7751,0.7595,0.7890,0.7058
+resnet1d,true,0.9110,0.9041,0.9167,0.7746,0.7618,0.7897,0.7051

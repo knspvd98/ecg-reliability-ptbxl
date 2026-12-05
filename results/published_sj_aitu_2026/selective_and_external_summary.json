@@ -1,0 +1,44 @@
+{
+  "provenance": "published_paper_snapshot",
+  "doi": "10.37943/WWSQ922",
+  "model": "resnet1d",
+  "calibrator": "isotonic",
+  "selective_operating_points": [
+    {
+      "target_coverage": 0.90,
+      "achieved_coverage": 0.8860,
+      "abstain_rate": 0.1140,
+      "accepted_sample_risk": 0.7612,
+      "expected_harm": 0.7315
+    },
+    {
+      "target_coverage": 0.95,
+      "achieved_coverage": 0.9402,
+      "abstain_rate": 0.0598,
+      "accepted_sample_risk": 0.8110,
+      "expected_harm": 0.7924
+    },
+    {
+      "target_coverage": 0.99,
+      "achieved_coverage": 0.9940,
+      "abstain_rate": 0.0060,
+      "accepted_sample_risk": 0.8732,
+      "expected_harm": 0.8709
+    }
+  ],
+  "external_binary_sanity_check": {
+    "primary_score": "p_abnormal_max",
+    "overall": {
+      "auroc": 0.8014,
+      "auprc": 0.9530,
+      "brier": 0.2571,
+      "calibration_error": 0.3115
+    },
+    "georgia": {
+      "auroc": 0.8207,
+      "auprc": 0.9490,
+      "brier": 0.1948,
+      "calibration_error": 0.2312
+    }
+  }
+}
