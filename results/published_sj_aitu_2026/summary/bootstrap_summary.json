@@ -1,0 +1,12 @@
+{
+  "elapsed_seconds": 22.72511549014598,
+  "jobs_completed": 19,
+  "models": [
+    "inceptiontime",
+    "resnet1d",
+    "tcn",
+    "xgboost"
+  ],
+  "n_bootstrap": 500,
+  "num_workers": 8
+}

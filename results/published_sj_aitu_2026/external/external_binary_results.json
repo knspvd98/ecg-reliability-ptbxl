@@ -1,0 +1,52 @@
+{
+  "calibration_method_used": "isotonic",
+  "external_five_superclass_validation": false,
+  "external_task": "binary_abnormal_vs_normal",
+  "metric_warnings": [],
+  "n_records": 20591,
+  "overlap_warnings": [],
+  "primary_score": "p_abnormal_max",
+  "ptbxl_plus_used": false,
+  "raw_only": false,
+  "scores": {
+    "p_abnormal_max": {
+      "auprc": 0.9530363885355987,
+      "auroc": 0.8013597043539035,
+      "brier": 0.2571413815021515,
+      "ece": 0.31152546405792236,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992
+    },
+    "p_abnormal_mean_abnormal": {
+      "auprc": 0.9608490004627626,
+      "auroc": 0.8156868489519999,
+      "brier": 0.4790375530719757,
+      "ece": 0.6042698621749878,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992
+    },
+    "p_abnormal_not_norm": {
+      "auprc": 0.9574665415906692,
+      "auroc": 0.8141006116391727,
+      "brier": 0.2070925533771515,
+      "ece": 0.2182464748620987,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992
+    }
+  },
+  "secondary_scores": [
+    "p_abnormal_not_norm",
+    "p_abnormal_mean_abnormal"
+  ],
+  "sources": [
+    "chapman_shaoxing",
+    "georgia"
+  ],
+  "sourcewise_metrics_path": "outputs/external/resnet1d/external_sourcewise_results.csv",
+  "sourcewise_score_names": [
+    "p_abnormal_max",
+    "p_abnormal_not_norm",
+    "p_abnormal_mean_abnormal"
+  ],
+  "warning": "External binary abnormal-vs-normal sanity check, not PTB-XL five-superclass external validation."
+}

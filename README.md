@@ -33,9 +33,9 @@ The screenshots show a local run with synthetic ECG signals. Its metrics are for
 
 ## Evaluation design
 
-- The official patient-disjoint folds are used for training (1–8), validation (9), and testing (10). Calibrators and abstention thresholds are fit on validation data and evaluated on the held-out test fold.
+- The official patient-disjoint folds are used for training (1–8), validation (9), and testing (10). Calibrators, abstention thresholds, and optional augmentation profiles (`scripts/17_sweep_augmentations.py`) are fit on validation data and evaluated on the held-out test fold. PTB-XL Plus is intentionally excluded from this benchmark.
 - The benchmark includes XGBoost, SimpleCNN, ResNet1D, InceptionTime, TCN, and Transformer models. Patient-cluster bootstrap intervals support paired comparisons.
-- Stress tests vary baseline wander, mains interference, muscle noise, electrode motion, lead dropout, and signal gain. The [MIT-BIH Noise Stress Test Database](https://physionet.org/content/nstdb/1.0.0/) informs the perturbation settings.
+- Stress tests vary baseline wander, mains interference, muscle noise, electrode motion, single/random-1/2/3/grouped lead dropout, partial flatline, and signal gain (`0.9–1.1`). A narrow complete-missing-lead input gate (`zero_fraction >= 0.98`, `min_lead_std = 1e-6`, `max_missing_leads = 0`) routes complete missing/flat lead failures to abstention while leaving partial flatlines unflagged. The [MIT-BIH Noise Stress Test Database](https://physionet.org/content/nstdb/1.0.0/) informs the perturbation settings.
 - Attribution tools include integrated gradients, gradient × input, and occlusion, with checks such as parameter randomization and deletion or insertion tests. Run manifests record configuration, data provenance, and artifact checksums.
 
 Synthetic and bounded real-data runs are for verification. The full campaign uses the complete official PTB-XL folds. The optional external sanity check is limited to binary abnormal-versus-normal classification. Research use only. The models and workbench have no clinical validation.
@@ -62,7 +62,7 @@ The default 100 Hz records cannot resolve 60 Hz mains interference without alias
 
 ## Publication and license
 
-The published study used the original stage scripts. The experiment registry, extended evaluation, and workbench are later additions.
+Full-precision tables, aggregate summaries, and SHA-256 checksums from the verified 2026-04-29 RTX A5000 PTB-XL claim run are archived under [`results/published_sj_aitu_2026/`](results/published_sj_aitu_2026/manifest.json) (see [`SHA256SUMS.txt`](results/published_sj_aitu_2026/SHA256SUMS.txt)). Raw waveform caches and row-level external predictions are omitted from git; trained checkpoints (`best.pt`, `model.pkl`), calibrators, and figure exports are packaged for GitHub Releases. The experiment registry, extended evaluation, and workbench build on top of the original stage pipeline.
 
 Dias Konyspayev, Batyrkhan Kuzenbayev, Nurlybay Abatov, and Dinara Alippayeva. “Reliability-Aware Artificial Intelligence for Multilabel Electrocardiogram Diagnosis.” *Scientific Journal of Astana IT University*, vol. 27, no. 3, pp. 66–78, 2026. [DOI](https://doi.org/10.37943/WWSQ922)
 

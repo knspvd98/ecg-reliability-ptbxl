@@ -40,6 +40,10 @@ training:
   compile_model: false
   log_every_batches: 25
   pos_weight_strategy: balanced
+  augmentation:
+    profile: none
+    p: 0.0
+    seed: 42
 
 model:
   name: simple_cnn
@@ -66,6 +70,12 @@ calibration:
 decision:
   abstain_cost: 0.5
   coverage_targets: [0.9, 0.95, 0.99]
+  input_gate:
+    enabled: true
+    zero_fraction_threshold: 0.98
+    min_lead_std: 1.0e-6
+    max_missing_leads: 0
+    zero_tolerance: 1.0e-8
   harm_weights:
     NORM: {fn: 1.0, fp: 1.0}
     MI: {fn: 2.5, fp: 1.0}
@@ -76,9 +86,15 @@ decision:
 robustness:
   perturbations:
     lead_dropout_single: {enabled: true}
+    random_lead_dropout:
+      enabled: true
+      counts: [1, 2, 3]
     lead_dropout_group:
       enabled: true
       groups: [limb, precordial]
+    partial_flatline:
+      enabled: true
+      fraction: 0.5
     gaussian_noise:
       enabled: true
       std: 0.02

@@ -28,6 +28,7 @@ from ecg_reliability.data.labels import TARGET_LABELS
 from ecg_reliability.data.preprocessing import STANDARD_12_LEAD_ORDER, normalize_per_lead
 from ecg_reliability.data.ptbxl_index import compute_patient_overlap_report
 from ecg_reliability.decision.harm import weight_arrays
+from ecg_reliability.decision.input_gate import CompleteMissingLeadGateConfig
 from ecg_reliability.decision.selective import evaluate_selective_policy, fit_coverage_thresholds
 from ecg_reliability.evaluation.bootstrap import bootstrap_metric, paired_bootstrap_comparison
 from ecg_reliability.evaluation.calibration_metrics import compute_calibration_report, reliability_bins
@@ -61,6 +62,7 @@ from ecg_reliability.models.xgboost_baseline import MultiLabelXGBoost
 from ecg_reliability.performance.device import configure_torch_runtime, resolve_device
 from ecg_reliability.robustness.evaluate_robustness import (
     evaluate_decision_layer_under_perturbations,
+    evaluate_gated_decision_under_perturbations,
     evaluate_under_perturbations,
 )
 from ecg_reliability.robustness.perturbations import (
@@ -564,6 +566,26 @@ def run_model_experiment(
                 rob_results["decision_layer_available"] = True
                 rob_results["decision_layer"] = dec_rob
                 pd.DataFrame(dec_rob.get("decision_delta_summary", [])).to_csv(rob_dir / "decision_delta_summary.csv", index=False)
+
+                gate_cfg_raw = run_config.get("decision", {}).get("input_gate", {"enabled": True})
+                if bool(gate_cfg_raw.get("enabled", True)):
+                    gated_rob = evaluate_gated_decision_under_perturbations(
+                        signals,
+                        labels,
+                        predict_cal_fn,
+                        perturbation_specs,
+                        fn_weights=fn_weights,
+                        fp_weights=fp_weights,
+                        thresholds=thresholds_dict,
+                        abstain_cost=float(run_config["decision"]["abstain_cost"]),
+                        gate_config=CompleteMissingLeadGateConfig.from_config(gate_cfg_raw),
+                        n_bootstrap=min(int(n_bootstrap), 200),
+                        seed=int(run_config["project"]["seed"]),
+                    )
+                    rob_results["gated_decision_layer"] = gated_rob
+                    pd.DataFrame(gated_rob.get("gated_decision_summary", [])).to_csv(
+                        rob_dir / "gated_decision_summary.csv", index=False
+                    )
 
             save_json(rob_dir / "results.json", rob_results)
             pd.DataFrame(rob_results.get("delta_summary", [])).to_csv(rob_dir / "delta_summary.csv", index=False)

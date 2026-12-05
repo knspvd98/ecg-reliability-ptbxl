@@ -1,0 +1,85 @@
+{
+  "provenance": "verified_runpod_claim_artifacts_2026_04_29",
+  "citation": "Dias Konyspayev, Batyrkhan Kuzenbayev, Nurlybay Abatov, and Dinara Alippayeva. Reliability-Aware Artificial Intelligence for Multilabel Electrocardiogram Diagnosis. Scientific Journal of Astana IT University, vol. 27, no. 3, pp. 66-78, 2026.",
+  "doi": "10.37943/WWSQ922",
+  "dataset": {
+    "internal": "PTB-XL v1.0.3",
+    "retained_records": 21388,
+    "train_folds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "val_fold": 9,
+    "test_fold": 10,
+    "test_records": 2158,
+    "external_binary_sources": [
+      "georgia",
+      "chapman_shaoxing"
+    ]
+  },
+  "selected_model": "resnet1d",
+  "selected_calibrator": "isotonic",
+  "input_gate": {
+    "zero_fraction_threshold": 0.98,
+    "min_lead_std": 1e-06,
+    "max_missing_leads": 0
+  },
+  "reproduction_note": "Full-precision CSV tables and aggregate JSON summaries directly from the verified 2026-04-29 RTX A5000 PTB-XL v1.0.3 claim run matching SJ-AITU (DOI 10.37943/WWSQ922). Raw waveform caches and row-level external predictions are omitted to keep the repository lightweight and compliant with dataset terms.",
+  "files": [
+    "table_1_validation_selection.csv",
+    "table_2_test_model_comparison.csv",
+    "table_3_resnet1d_per_class.csv",
+    "table_4_calibration_comparison.csv",
+    "table_5_gated_decision_effect.csv",
+    "selective_and_external_summary.json"
+  ],
+  "hardware": {
+    "gpu": "NVIDIA RTX A5000",
+    "torch": "2.8.0+cu128",
+    "python": "3.12.3",
+    "resource_profile": "a5000"
+  },
+  "full_precision_tables": [
+    "tables/table_10_lead_loss_severity_curve.csv",
+    "tables/table_11_quality_gate_diagnostic_performance.csv",
+    "tables/table_12_augmentation_sweep_validation.csv",
+    "tables/table_1_label_distribution.csv",
+    "tables/table_2_model_raw_metrics.csv",
+    "tables/table_3_calibration_comparison.csv",
+    "tables/table_4_selective_policy.csv",
+    "tables/table_5_robustness_deltas.csv",
+    "tables/table_5a_calibrated_robustness_deltas.csv",
+    "tables/table_5b_decision_layer_robustness.csv",
+    "tables/table_5c_input_quality_gate.csv",
+    "tables/table_5d_quality_gate_ablation.csv",
+    "tables/table_6_xai_stability.csv",
+    "tables/table_7_external_binary_validation.csv",
+    "tables/table_7a_external_binary_sourcewise.csv",
+    "tables/table_8_component_ablation.csv",
+    "tables/table_9_reliability_bootstrap_ci.csv",
+    "tables/table_bootstrap_classification_ci.csv",
+    "tables/table_external_binary_bootstrap_ci.csv",
+    "tables/table_reliability_interventions.csv"
+  ],
+  "aggregate_summaries": [
+    "summary/model_selection.json",
+    "summary/selected_augmentation_profile.json",
+    "summary/external_claim_control.json",
+    "summary/bootstrap_summary.json",
+    "summary/reliability_bootstrap_summary.json",
+    "summary/environment.json",
+    "summary/claim_artifact_validation.json",
+    "summary/component_ablation_summary.json"
+  ],
+  "external_aggregates": [
+    "external/external_binary_results.json",
+    "external/external_binary_results.csv",
+    "external/external_sourcewise_results.csv"
+  ]
+}

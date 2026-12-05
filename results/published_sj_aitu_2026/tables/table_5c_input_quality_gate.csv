@@ -1,0 +1,8 @@
+selected_model,calibration_method,evaluation_mode,n_records,perturbation,enabled,limb_group_missing_count,max_missing_leads,max_missing_leads_allowed,mean_missing_leads,min_lead_std,n_rejected,precordial_group_missing_count,reject_group_missing,rejection_rate,zero_fraction_threshold
+resnet1d,isotonic,full_test,2158,clean,True,0,0,0,0.0,1e-06,0,0,True,0.0,0.98
+resnet1d,isotonic,full_test,2158,amplitude_scaling,True,0,0,0,0.0,1e-06,0,0,True,0.0,0.98
+resnet1d,isotonic,full_test,2158,baseline_wander,True,0,0,0,0.0,1e-06,0,0,True,0.0,0.98
+resnet1d,isotonic,full_test,2158,gaussian_noise,True,0,0,0,0.0,1e-06,0,0,True,0.0,0.98
+resnet1d,isotonic,full_test,2158,lead_dropout_group_limb,True,2158,6,0,6.0,1e-06,2158,0,True,1.0,0.98
+resnet1d,isotonic,full_test,2158,lead_dropout_group_precordial,True,0,6,0,6.0,1e-06,2158,2158,True,1.0,0.98
+resnet1d,isotonic,full_test,2158,lead_dropout_single,True,0,1,0,1.0,1e-06,2158,0,True,1.0,0.98

@@ -1,0 +1,158 @@
+{
+  "allowed_claims": [
+    "Sourcewise binary abnormal-versus-normal sanity checks are reported for Georgia and Chapman-Shaoxing.",
+    "Score-type transfer limitations are exposed rather than hidden behind a single mixed external score."
+  ],
+  "artifacts": {
+    "overall_binary_table": "outputs/tables/table_7_external_binary_validation.csv",
+    "sourcewise_binary_table": "outputs/tables/table_7a_external_binary_sourcewise.csv"
+  },
+  "external_binary_sanity_check": true,
+  "external_five_superclass_validation": false,
+  "external_results_can_claim_clinical_generalization": false,
+  "forbidden_claims": [
+    "external five-superclass validation",
+    "clinical generalization proven",
+    "external calibration transfer is solved"
+  ],
+  "overall_rows": [
+    {
+      "auprc": 0.9530363885355988,
+      "auroc": 0.8013597043539035,
+      "brier": 0.2571413815021515,
+      "ece": 0.3115254640579223,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992,
+      "score_name": "p_abnormal_max",
+      "table_title": "External binary abnormal-vs-normal validation"
+    },
+    {
+      "auprc": 0.9574665415906692,
+      "auroc": 0.8141006116391727,
+      "brier": 0.2070925533771515,
+      "ece": 0.2182464748620987,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992,
+      "score_name": "p_abnormal_not_norm",
+      "table_title": "External binary abnormal-vs-normal validation"
+    },
+    {
+      "auprc": 0.9608490004627626,
+      "auroc": 0.8156868489519999,
+      "brier": 0.4790375530719757,
+      "ece": 0.6042698621749878,
+      "n_records": 20591,
+      "positive_rate": 0.8485746383666992,
+      "score_name": "p_abnormal_mean_abnormal",
+      "table_title": "External binary abnormal-vs-normal validation"
+    }
+  ],
+  "sourcewise_all_scores_rows": [
+    {
+      "auprc": 0.9628457416789942,
+      "auroc": 0.8039026839834261,
+      "brier": 0.3200283646583557,
+      "ece": 0.3933034837245941,
+      "is_primary_score": true,
+      "n_records": 10247,
+      "positive_rate": 0.8666926622390747,
+      "score_name": "p_abnormal_max",
+      "selected_model": "resnet1d",
+      "source": "chapman_shaoxing",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9489659895526668,
+      "auroc": 0.8206932167971905,
+      "brier": 0.1948441416025161,
+      "ece": 0.2312039583921432,
+      "is_primary_score": true,
+      "n_records": 10344,
+      "positive_rate": 0.8306264281272888,
+      "score_name": "p_abnormal_max",
+      "selected_model": "resnet1d",
+      "source": "georgia",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9640283540570468,
+      "auroc": 0.8107242533165461,
+      "brier": 0.2615741193294525,
+      "ece": 0.3083517849445343,
+      "is_primary_score": false,
+      "n_records": 10247,
+      "positive_rate": 0.8666926622390747,
+      "score_name": "p_abnormal_not_norm",
+      "selected_model": "resnet1d",
+      "source": "chapman_shaoxing",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9577094613779747,
+      "auroc": 0.8422984466276371,
+      "brier": 0.1531218588352203,
+      "ece": 0.137539267539978,
+      "is_primary_score": false,
+      "n_records": 10344,
+      "positive_rate": 0.8306264281272888,
+      "score_name": "p_abnormal_not_norm",
+      "selected_model": "resnet1d",
+      "source": "georgia",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9676330573935368,
+      "auroc": 0.815445495945001,
+      "brier": 0.5475258231163025,
+      "ece": 0.663999617099762,
+      "is_primary_score": false,
+      "n_records": 10247,
+      "positive_rate": 0.8666926622390747,
+      "score_name": "p_abnormal_mean_abnormal",
+      "selected_model": "resnet1d",
+      "source": "chapman_shaoxing",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9619977020593076,
+      "auroc": 0.843567679767948,
+      "brier": 0.4111915230751037,
+      "ece": 0.5451000928878784,
+      "is_primary_score": false,
+      "n_records": 10344,
+      "positive_rate": 0.8306264281272888,
+      "score_name": "p_abnormal_mean_abnormal",
+      "selected_model": "resnet1d",
+      "source": "georgia",
+      "warning": NaN
+    }
+  ],
+  "sourcewise_primary_rows": [
+    {
+      "auprc": 0.9628457416789942,
+      "auroc": 0.8039026839834261,
+      "brier": 0.3200283646583557,
+      "ece": 0.3933034837245941,
+      "is_primary_score": true,
+      "n_records": 10247,
+      "positive_rate": 0.8666926622390747,
+      "score_name": "p_abnormal_max",
+      "selected_model": "resnet1d",
+      "source": "chapman_shaoxing",
+      "warning": NaN
+    },
+    {
+      "auprc": 0.9489659895526668,
+      "auroc": 0.8206932167971905,
+      "brier": 0.1948441416025161,
+      "ece": 0.2312039583921432,
+      "is_primary_score": true,
+      "n_records": 10344,
+      "positive_rate": 0.8306264281272888,
+      "score_name": "p_abnormal_max",
+      "selected_model": "resnet1d",
+      "source": "georgia",
+      "warning": NaN
+    }
+  ]
+}

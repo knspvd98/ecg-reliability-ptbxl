@@ -12,6 +12,7 @@ export RUN_BOOTSTRAP="${RUN_BOOTSTRAP:-1}"
 export N_BOOTSTRAP="${N_BOOTSTRAP:-500}"
 export INCLUDE_EXTERNAL="${INCLUDE_EXTERNAL:-1}"
 export EXTERNAL_SOURCES="${EXTERNAL_SOURCES:-georgia,chapman_shaoxing}"
+export RUN_AUGMENTATION_SWEEP="${RUN_AUGMENTATION_SWEEP:-0}"
 
 if [[ -z "${PTBXL_ROOT:-}" ]]; then
   echo "PTBXL_ROOT is required."
@@ -124,6 +125,12 @@ print(payload['selected_deep_model'])
 PY
 )"
 export SELECTED_DEEP_MODEL
+
+if [[ "${RUN_AUGMENTATION_SWEEP}" == "1" ]]; then
+  run_stage "stage_09b_validation_augmentation_sweep" "python scripts/17_sweep_augmentations.py --config configs/${SELECTED_DEEP_MODEL}.yaml --model-name ${SELECTED_DEEP_MODEL}"
+else
+  skip_stage "stage_09b_validation_augmentation_sweep" "augmentation_sweep_disabled"
+fi
 
 run_stage "stage_10_selected_model_robustness_xai" "python scripts/05_fit_calibration.py --config configs/base.yaml --model-name ${SELECTED_DEEP_MODEL} && python scripts/06_eval_selective_policy.py --config configs/base.yaml --model-name ${SELECTED_DEEP_MODEL} --calibration-method best && python scripts/07_eval_robustness.py --config configs/base.yaml --model-name ${SELECTED_DEEP_MODEL} --calibration-method best && python scripts/08_generate_explanations.py --config configs/base.yaml --model-name ${SELECTED_DEEP_MODEL} --calibration-method best --selection-manifest outputs/summary/model_selection.json"
 

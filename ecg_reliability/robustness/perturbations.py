@@ -68,6 +68,50 @@ def lead_dropout_group(signal: np.ndarray, group: str) -> np.ndarray:
     return perturbed
 
 
+def lead_dropout_random(
+    signal: np.ndarray,
+    num_leads: int = 1,
+    *,
+    rng: np.random.Generator | None = None,
+    seed: int | None = None,
+) -> np.ndarray:
+    """Zero out ``num_leads`` randomly selected distinct leads (complete missing-lead failure)."""
+    perturbed = _ensure_2d(signal).copy()
+    total_leads = perturbed.shape[0]
+    count = int(num_leads)
+    if not (1 <= count <= total_leads):
+        raise ValueError(f"num_leads must be in [1, {total_leads}], got {count}")
+    generator = rng if rng is not None else np.random.default_rng(seed)
+    indices = generator.choice(total_leads, size=count, replace=False)
+    perturbed[indices, :] = 0.0
+    return perturbed
+
+
+def partial_flatline(
+    signal: np.ndarray,
+    fraction: float = 0.5,
+    *,
+    lead_index: int | None = None,
+    rng: np.random.Generator | None = None,
+    seed: int | None = None,
+) -> np.ndarray:
+    """Zero out a contiguous partial segment of a single lead (negative control for complete-lead gate)."""
+    perturbed = _ensure_2d(signal).copy()
+    n_leads, n_samples = perturbed.shape
+    frac = float(fraction)
+    if not (0.0 < frac < 0.95):
+        raise ValueError(f"partial_flatline fraction must lie in (0, 0.95), got {frac}")
+    generator = rng if rng is not None else np.random.default_rng(seed)
+    chosen_lead = int(lead_index) if lead_index is not None else int(generator.integers(0, n_leads))
+    if not (0 <= chosen_lead < n_leads):
+        raise ValueError(f"lead_index {chosen_lead} out of range for {n_leads} leads")
+    seg_len = max(1, min(n_samples - 2, int(round(frac * n_samples))))
+    max_start = max(1, n_samples - seg_len)
+    start = int(generator.integers(0, max_start))
+    perturbed[chosen_lead, start : start + seg_len] = 0.0
+    return perturbed
+
+
 def gaussian_noise(
     signal: np.ndarray,
     std: float | None = None,
@@ -191,6 +235,26 @@ def amplitude_scaling(signal: np.ndarray, scale: float) -> np.ndarray:
     return (_ensure_2d(signal) * float(scale)).astype(signal.dtype)
 
 
+def amplitude_scaling_range(
+    signal: np.ndarray,
+    scale_min: float = 0.9,
+    scale_max: float = 1.1,
+    *,
+    rng: np.random.Generator | None = None,
+    seed: int | None = None,
+) -> np.ndarray:
+    """Multiply all leads by a uniform gain factor drawn from ``[scale_min, scale_max]``."""
+    lo = float(scale_min)
+    hi = float(scale_max)
+    if lo > hi:
+        raise ValueError(f"scale_min ({lo}) must be <= scale_max ({hi})")
+    if lo == hi:
+        return amplitude_scaling(signal, scale=lo)
+    generator = rng if rng is not None else np.random.default_rng(seed)
+    factor = float(generator.uniform(lo, hi))
+    return amplitude_scaling(signal, scale=factor)
+
+
 def build_severity_perturbation_suite(
     sampling_rate: int = 100,
     seed: int = 42,
@@ -278,6 +342,27 @@ def build_severity_perturbation_suite(
             "lead_index": 6,
             "units": "binary_lead_mask",
         },
+        "random_1_lead_dropout": {
+            "type": "lead_dropout_random",
+            "severity": "moderate",
+            "num_leads": 1,
+            "seed": seed,
+            "units": "binary_lead_mask",
+        },
+        "random_2_lead_dropout": {
+            "type": "lead_dropout_random",
+            "severity": "severe",
+            "num_leads": 2,
+            "seed": seed,
+            "units": "binary_lead_mask",
+        },
+        "random_3_lead_dropout": {
+            "type": "lead_dropout_random",
+            "severity": "severe",
+            "num_leads": 3,
+            "seed": seed,
+            "units": "binary_lead_mask",
+        },
         "lead_dropout_group_limb": {
             "type": "lead_dropout_group",
             "severity": "severe",
@@ -289,6 +374,13 @@ def build_severity_perturbation_suite(
             "severity": "severe",
             "group": "precordial",
             "units": "binary_lead_mask",
+        },
+        "partial_flatline": {
+            "type": "partial_flatline",
+            "severity": "moderate",
+            "fraction": 0.5,
+            "seed": seed,
+            "units": "partial_segment_mask",
         },
         "amplitude_scaling_attenuated": {
             "type": "amplitude_scaling",
@@ -339,6 +431,10 @@ def apply_perturbation(signal: np.ndarray, name: str, **kwargs) -> np.ndarray:
         kind = "lead_dropout_group"
     elif kind.startswith("lead_dropout_single"):
         kind = "lead_dropout_single"
+    elif kind.startswith("lead_dropout_random") or (kind.startswith("random_") and kind.endswith("_lead_dropout")):
+        kind = "lead_dropout_random"
+    elif kind.startswith("partial_flatline"):
+        kind = "partial_flatline"
     elif kind.startswith("baseline_wander"):
         kind = "baseline_wander"
     elif kind.startswith("powerline"):
@@ -356,6 +452,21 @@ def apply_perturbation(signal: np.ndarray, name: str, **kwargs) -> np.ndarray:
         return lead_dropout_single(signal, lead_index=int(kwargs.get("lead_index", 0)))
     if kind == "lead_dropout_group":
         return lead_dropout_group(signal, group=str(kwargs.get("group", "limb")))
+    if kind == "lead_dropout_random":
+        return lead_dropout_random(
+            signal,
+            num_leads=int(kwargs.get("num_leads", 1)),
+            rng=kwargs.get("rng"),
+            seed=kwargs.get("seed"),
+        )
+    if kind == "partial_flatline":
+        return partial_flatline(
+            signal,
+            fraction=float(kwargs.get("fraction", 0.5)),
+            lead_index=int(kwargs["lead_index"]) if kwargs.get("lead_index") is not None else None,
+            rng=kwargs.get("rng"),
+            seed=kwargs.get("seed"),
+        )
     if kind == "gaussian_noise":
         return gaussian_noise(
             signal,
@@ -403,5 +514,13 @@ def apply_perturbation(signal: np.ndarray, name: str, **kwargs) -> np.ndarray:
             seed=kwargs.get("seed"),
         )
     if kind == "amplitude_scaling":
-        return amplitude_scaling(signal, scale=float(kwargs["scale"]))
+        if kwargs.get("scale") is not None:
+            return amplitude_scaling(signal, scale=float(kwargs["scale"]))
+        return amplitude_scaling_range(
+            signal,
+            scale_min=float(kwargs.get("scale_min", 0.9)),
+            scale_max=float(kwargs.get("scale_max", 1.1)),
+            rng=kwargs.get("rng"),
+            seed=kwargs.get("seed"),
+        )
     raise ValueError(f"Unknown perturbation: {name}")

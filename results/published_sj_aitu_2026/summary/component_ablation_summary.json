@@ -1,0 +1,12 @@
+{
+  "ablation_root": "outputs/ablation",
+  "arms": [
+    "resnet1d_no_aug_no_gate",
+    "resnet1d_aug_no_gate",
+    "resnet1d_aug_quality_gate",
+    "resnet1d_no_aug_quality_gate"
+  ],
+  "evaluation_mode": "full_test",
+  "max_parallel_arms_requested": 4,
+  "serial_gpu_train_policy": true
+}

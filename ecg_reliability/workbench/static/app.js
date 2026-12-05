@@ -22,8 +22,12 @@
     muscle_noise_6db: "EMG muscle noise (6 dB)",
     electrode_motion_moderate: "Electrode motion transient",
     lead_dropout_single_v1: "Lead dropout (V1)",
+    random_1_lead_dropout: "Random 1-lead dropout",
+    random_2_lead_dropout: "Random 2-lead dropout",
+    random_3_lead_dropout: "Random 3-lead dropout",
     lead_dropout_group_limb: "Lead dropout (limb group)",
     lead_dropout_group_precordial: "Lead dropout (precordial)",
+    partial_flatline: "Partial flatline (50%)",
     amplitude_scaling_attenuated: "Amplitude scaling (0.75×)",
     amplitude_scaling_amplified: "Amplitude scaling (1.25×)",
   };
@@ -45,7 +49,12 @@
     ],
     gaussian_noise: [{ key: "std", label: "Noise std dev", type: "number", step: "0.05", value: 0.25 }],
     lead_dropout_single: [{ key: "lead_index", label: "Lead index (0=I … 6=V1 … 11=V6)", type: "number", step: "1", value: 6 }],
+    lead_dropout_random: [{ key: "num_leads", label: "Dropped leads (1–3)", type: "number", step: "1", value: 1 }],
     lead_dropout_group: [{ key: "group", label: "Group (limb or precordial)", type: "text", value: "precordial" }],
+    partial_flatline: [
+      { key: "fraction", label: "Flatline fraction (0.1–0.9)", type: "number", step: "0.1", value: 0.5 },
+      { key: "lead_index", label: "Lead index (0=I … 6=V1 … 11=V6)", type: "number", step: "1", value: 6 },
+    ],
     amplitude_scaling: [{ key: "scale", label: "Gain factor", type: "number", step: "0.05", value: 0.75 }],
   };
 
@@ -599,9 +608,16 @@
     if (!pert) {
       $("sigPerturbDeltaBody").innerHTML = `<div class="muted">Select a perturbation above and click <strong>Apply &amp; infer</strong> to overlay the degraded waveform and measure probability and selective-decision shifts.</div>`;
     } else {
+      const gate = pert.perturbed_input_gate;
+      const gateHtml = gate
+        ? gate.reject
+          ? `<strong class="text-err">Reject</strong> <span class="muted">(${gate.n_missing_leads} missing lead${gate.n_missing_leads === 1 ? "" : "s"})</span>`
+          : `<span class="text-ok">Pass</span>`
+        : "—";
       $("sigPerturbDeltaBody").innerHTML = `
         <h3 class="insp-heading">Active perturbation telemetry</h3>
         <dl class="dl-compact">
+          <dt>Input gate</dt><dd>${gateHtml}</dd>
           <dt>Empirical SNR</dt><dd class="tnum">${pert.empirical_snr_db !== null ? `${fmt(pert.empirical_snr_db, 1)} dB` : "—"}</dd>
           <dt>Mean basSQI</dt><dd class="tnum">${fmt(pert.clean_sqi.mean_basSQI, 3)} → ${fmt(pert.perturbed_sqi.mean_basSQI, 3)}</dd>
           <dt>Flatline leads</dt><dd class="tnum">${pert.perturbed_sqi.n_flatline_leads}</dd>
@@ -1082,13 +1098,20 @@
     for (const d of (rob.results.decision_layer && rob.results.decision_layer.decision_delta_summary) || []) {
       decMap[d.perturbation] = d;
     }
+    const gateMap = {};
+    for (const g of (rob.results.gated_decision_layer && rob.results.gated_decision_layer.gated_decision_summary) || []) {
+      gateMap[g.perturbation] = g;
+    }
     return (rob.results.delta_summary || [])
       .map((d) => {
         const sp = specs[d.perturbation] || {};
         const dec = decMap[d.perturbation] || {};
+        const gate = gateMap[d.perturbation] || {};
         return {
           ...d,
           ...dec,
+          gate_rejection_rate: gate.gate_rejection_rate,
+          gate_mean_harm_diff: gate.mean_harm_difference,
           severity: sp.severity || "custom",
           units: sp.units || "signal_units",
           spec: sp,
@@ -1127,13 +1150,18 @@
       onSelect: selectPert,
     });
 
+    const hasGate = rows.some((r) => r.gate_rejection_rate != null);
     $("robFullTable").innerHTML = `
       <table class="sci-table">
-        <thead><tr><th>Perturbation</th><th>Severity</th><th>Units</th><th class="num">Δ AUROC</th><th class="num">Δ AUPRC</th><th class="num">Δ ECE</th><th class="num">Δ Harm</th><th class="num">Δ Abstain</th></tr></thead>
+        <thead><tr><th>Perturbation</th><th>Severity</th><th>Units</th><th class="num">Δ AUROC</th><th class="num">Δ AUPRC</th><th class="num">Δ ECE</th><th class="num">Δ Harm</th><th class="num">Δ Abstain</th>${hasGate ? `<th class="num">Gate rej.</th><th class="num">Gate Δ Harm</th>` : ""}</tr></thead>
         <tbody>${rows
           .map((r) => {
             const sevDot = r.severity === "severe" ? "dot-err" : r.severity === "moderate" ? "dot-warn" : "dot-ok";
             const isSel = r.perturbation === state.robActivePert;
+            const gateCols = hasGate
+              ? `<td class="num">${r.gate_rejection_rate != null ? `${fmt(r.gate_rejection_rate * 100, 0)}%` : "—"}</td>
+                 <td class="num ${r.gate_mean_harm_diff < -0.01 ? "text-ok" : ""}">${r.gate_mean_harm_diff != null ? `${r.gate_mean_harm_diff >= 0 ? "+" : ""}${fmt(r.gate_mean_harm_diff, 3)}` : "—"}</td>`
+              : "";
             return `<tr class="clickable ${isSel ? "selected" : ""}" data-pert="${esc(r.perturbation)}">
               <td><strong>${esc(r.displayName)}</strong></td>
               <td class="secondary"><span class="status-dot ${sevDot}" style="margin-right:5px;"></span>${esc(r.severity)}</td>
@@ -1143,6 +1171,7 @@
               <td class="num ${r.delta_macro_ece > 0.001 ? "text-err" : ""}">${r.delta_macro_ece >= 0 ? "+" : ""}${fmt(r.delta_macro_ece, 4)}</td>
               <td class="num ${r.delta_expected_harm_with_abstain > 0.01 ? "text-err" : ""}">${r.delta_expected_harm_with_abstain != null ? `${r.delta_expected_harm_with_abstain >= 0 ? "+" : ""}${fmt(r.delta_expected_harm_with_abstain, 3)}` : "—"}</td>
               <td class="num">${r.delta_abstain_rate != null ? `${r.delta_abstain_rate >= 0 ? "+" : ""}${fmt(r.delta_abstain_rate, 3)}` : "—"}</td>
+              ${gateCols}
             </tr>`;
           })
           .join("")}</tbody>
@@ -1209,9 +1238,16 @@
             .join("")
         : "";
 
+      const probeGate = pertRes.perturbed_input_gate;
+      const probeGateHtml = probeGate
+        ? probeGate.reject
+          ? `<strong class="text-err">Reject</strong> <span class="muted">(${probeGate.n_missing_leads} missing lead${probeGate.n_missing_leads === 1 ? "" : "s"})</span>`
+          : `<span class="text-ok">Pass</span>`
+        : "—";
       $("robProbeDetails").innerHTML = `
         <dl class="dl-compact" style="margin-bottom:10px;">
           <dt>Condition</dt><dd>${esc(label)} (${esc(spec.severity || "custom")})</dd>
+          <dt>Input gate</dt><dd>${probeGateHtml}</dd>
           <dt>Probabilities</dt><dd>${cp ? esc(cp.calibration_method || "Raw") : "Unavailable"}</dd>
           <dt>Empirical SNR</dt><dd class="tnum">${pertRes.empirical_snr_db != null ? `${fmt(pertRes.empirical_snr_db, 1)} dB` : "—"}</dd>
           <dt>SQI basSQI</dt><dd class="tnum">${fmt(pertRes.clean_sqi.mean_basSQI, 3)} → ${fmt(pertRes.perturbed_sqi.mean_basSQI, 3)} (flatlines: ${pertRes.perturbed_sqi.n_flatline_leads})</dd>

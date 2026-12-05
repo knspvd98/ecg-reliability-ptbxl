@@ -1,0 +1,4 @@
+model,val_macro_auroc,val_macro_auprc
+resnet1d,0.9143,0.7773
+tcn,0.9129,0.7746
+inceptiontime,0.9101,0.7716

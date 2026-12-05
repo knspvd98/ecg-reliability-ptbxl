@@ -27,6 +27,7 @@ from ecg_reliability.performance.runtime_profile import (
     summarize_torch_environment,
     write_runtime_report,
 )
+from ecg_reliability.training.augmentations import augment_ecg_batch, resolve_augmentation_profile
 from ecg_reliability.training.checkpoints import load_checkpoint, save_checkpoint
 from ecg_reliability.training.losses import compute_pos_weight, make_bce_loss
 
@@ -91,6 +92,7 @@ def run_epoch(
     config: dict[str, Any],
     scaler=None,
     max_batches: int | None = None,
+    epoch_index: int = 0,
 ) -> dict[str, Any]:
     model.train()
     meter = ThroughputMeter()
@@ -100,10 +102,18 @@ def run_epoch(
     amp_dtype = _amp_dtype_from_config(config)
     grad_clip_norm = config["training"].get("grad_clip_norm")
     log_every_batches = int(config["training"].get("log_every_batches", 25))
+    aug_cfg = config["training"].get("augmentation")
+    aug_spec = resolve_augmentation_profile(aug_cfg)
+    aug_active = float(aug_spec.get("p", 0.0)) > 0.0 and bool(aug_spec.get("ops"))
+    aug_seed = int((aug_cfg or {}).get("seed", config.get("project", {}).get("seed", 42))) + int(epoch_index) * 997
+    aug_rng = np.random.default_rng(aug_seed) if aug_active else None
+    sampling_rate = int(config.get("data", {}).get("sampling_rate", 100))
     progress = tqdm(dataloader, desc="train", leave=False)
     for batch_idx, (signals, labels, _) in enumerate(progress):
         if max_batches is not None and batch_idx >= max_batches:
             break
+        if aug_active:
+            signals = augment_ecg_batch(signals, aug_spec, sampling_rate=sampling_rate, rng=aug_rng)
         signals, labels = move_batch_to_device((signals, labels), device, non_blocking=non_blocking)
         optimizer.zero_grad(set_to_none=True)
         with _autocast_context(device, use_amp, amp_dtype):
@@ -230,7 +240,16 @@ def fit_torch_model(
     with StageTimer("fit_total", stage_timings):
         for epoch in range(start_epoch, total_epochs):
             with StageTimer(f"epoch_{epoch + 1}_train", stage_timings):
-                train_stats = run_epoch(model, train_loader, criterion, optimizer, device, config, scaler=scaler)
+                train_stats = run_epoch(
+                    model,
+                    train_loader,
+                    criterion,
+                    optimizer,
+                    device,
+                    config,
+                    scaler=scaler,
+                    epoch_index=epoch,
+                )
             with StageTimer(f"epoch_{epoch + 1}_val", stage_timings):
                 val_outputs = predict_torch_model(model, val_loader, device, config=config, return_runtime=True)
             val_metrics = compute_classification_metrics(val_outputs["labels"], val_outputs["probabilities"])

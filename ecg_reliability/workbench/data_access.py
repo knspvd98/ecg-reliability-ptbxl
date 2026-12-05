@@ -13,6 +13,7 @@ from ecg_reliability.calibration.apply import apply_calibrator, load_calibrator
 from ecg_reliability.config import VALID_CALIBRATION_METHODS
 from ecg_reliability.data.features import compute_engineered_features, compute_signal_quality_indicators
 from ecg_reliability.data.labels import TARGET_LABELS
+from ecg_reliability.decision.input_gate import CompleteMissingLeadGateConfig, inspect_signal_missing_leads
 from ecg_reliability.data.preprocessing import DISPLAY_12_LEAD_NAMES
 from ecg_reliability.decision.consistency import apply_norm_consistency_rule
 from ecg_reliability.decision.harm import weight_arrays
@@ -353,6 +354,11 @@ class WorkbenchDataAccess:
 
         clean_sqi = compute_signal_quality_indicators(signal, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"])
         pert_sqi = compute_signal_quality_indicators(perturbed, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"])
+        gate_cfg = CompleteMissingLeadGateConfig.from_config(
+            (manifest.get("config_snapshot") or {}).get("decision", {}).get("input_gate")
+        )
+        clean_gate = inspect_signal_missing_leads(signal, config=gate_cfg)
+        pert_gate = inspect_signal_missing_leads(perturbed, config=gate_cfg)
 
         clean_pred = None
         pert_pred = None
@@ -381,6 +387,8 @@ class WorkbenchDataAccess:
                 "perturbed_signal": perturbed.tolist(),
                 "clean_sqi": clean_sqi,
                 "perturbed_sqi": pert_sqi,
+                "clean_input_gate": clean_gate,
+                "perturbed_input_gate": pert_gate,
                 "clean_prediction": clean_pred,
                 "perturbed_prediction": pert_pred,
                 "prediction_error": pred_error,

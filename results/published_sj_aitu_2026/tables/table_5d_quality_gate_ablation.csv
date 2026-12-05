@@ -1,0 +1,7 @@
+calibration_method,evaluation_mode,n_records,perturbation,selected_model,with_quality_gate_delta_abstain_rate,with_quality_gate_delta_expected_harm,without_quality_gate_delta_abstain_rate,without_quality_gate_delta_expected_harm
+isotonic,full_test,2158,amplitude_scaling,resnet1d,0.012048192771084376,0.006487488746643066,0.012048192771084376,0.006487488746643066
+isotonic,full_test,2158,baseline_wander,resnet1d,0.0004633920296571725,-0.001621842384338379,0.0004633920296571725,-0.001621842384338379
+isotonic,full_test,2158,gaussian_noise,resnet1d,0.0,0.0023169517517089844,0.0004633920296571725,0.003243744373321533
+isotonic,full_test,2158,lead_dropout_group_limb,resnet1d,0.9397590361445783,-0.2912418842315674,0.10611677479147363,0.14434659481048584
+isotonic,full_test,2158,lead_dropout_group_precordial,resnet1d,0.9397590361445783,-0.2912418842315674,0.1547729379054681,0.10658019781112671
+isotonic,full_test,2158,lead_dropout_single,resnet1d,0.9397590361445783,-0.2912418842315674,0.048192771084337394,0.00301206111907959

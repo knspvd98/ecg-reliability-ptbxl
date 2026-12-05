@@ -1,0 +1,8 @@
+{
+  "bootstrap_batch_size": 64,
+  "elapsed_seconds": 313.74366506095976,
+  "jobs_completed": 48,
+  "n_bootstrap": 500,
+  "num_workers": 8,
+  "resume": false
+}

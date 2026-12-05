@@ -105,6 +105,10 @@ def main() -> None:
     else:
         pd.DataFrame(columns=["perturbation"]).to_csv(tables_dir / "table_5_robustness_deltas.csv", index=False)
 
+    gated_path = Path(f"outputs/robustness/{selected_model}/gated_decision_summary.csv")
+    if gated_path.exists():
+        pd.read_csv(gated_path).to_csv(tables_dir / "table_5b_gated_decision_effect.csv", index=False)
+
     xai_path = Path(f"outputs/explanations/{selected_model}/stability.csv")
     if xai_path.exists():
         pd.read_csv(xai_path).to_csv(tables_dir / "table_6_xai_stability.csv", index=False)
