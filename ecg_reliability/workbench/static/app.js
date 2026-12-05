@@ -180,8 +180,19 @@
     workspaceHost.classList.toggle("has-workspace-status", Boolean(title));
     $("workspaceStatus").classList.toggle("hidden", !title);
     $("workspaceStatusTitle").textContent = title || "";
-    $("workspaceStatusDetail").textContent = detail;
-    $("workspaceStatusDetail").classList.toggle("hidden", !detail);
+    const detailEl = $("workspaceStatusDetail");
+    if (detail && detail.includes("ecg-reliability ")) {
+      const idx = detail.indexOf("ecg-reliability ");
+      const prefix = detail.slice(0, idx).trim();
+      const cmd = detail.slice(idx).replace(/\.$/, "");
+      detailEl.innerHTML = `${esc(prefix)} <code>${esc(cmd)}</code>`;
+    } else {
+      detailEl.textContent = detail;
+    }
+    detailEl.classList.toggle("hidden", !detail);
+    if (title && window.mountECGHairline) {
+      window.mountECGHairline($("workspaceStatusFigure"));
+    }
   }
 
   function workspaceLoadError(title, detail) {

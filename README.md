@@ -1,13 +1,15 @@
+<p align="center">
+  <img src="docs/assets/ecg-reliability-header.jpg" width="100%" alt="ECG Reliability — PTB-XL calibration, abstention, and robustness workbench">
+</p>
+
 <div align="center">
-  <h1>ECG Reliability <sub>PTB-XL</sub></h1>
-  <p>Signals · Calibration · Robustness · Explainability</p>
+  <p><a href="#research-workbench">Workbench</a> &nbsp;·&nbsp; <a href="#evaluation-design">Evaluation design</a> &nbsp;·&nbsp; <a href="#run-locally">Quick start</a> &nbsp;·&nbsp; <a href="#publication-and-license">Publication</a></p>
   <p>
     <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10 or newer">
     <img src="https://img.shields.io/badge/PyTorch-a34e39?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="PyTorch">
     <a href="https://physionet.org/content/ptb-xl/1.0.3/"><img src="https://img.shields.io/badge/PTB--XL-1.0.3-596d93?style=flat-square" alt="PTB-XL 1.0.3"></a>
     <a href="https://doi.org/10.37943/WWSQ922"><img src="https://img.shields.io/badge/Paper-DOI-4b6e8c?style=flat-square&amp;logo=doi&amp;logoColor=white" alt="Published study DOI"></a>
   </p>
-  <p><a href="#research-workbench">Workbench</a> · <a href="#evaluation-design">Evaluation design</a> · <a href="#run-locally">Quick start</a> · <a href="#publication-and-license">Publication</a></p>
 </div>
 
 A research pipeline and local workbench for evaluating multi-label classifiers on [PTB-XL v1.0.3](https://physionet.org/content/ptb-xl/1.0.3/). It measures discrimination, checks whether predicted probabilities are calibrated, and evaluates when a model should abstain. It also measures how signal perturbations change predictions and where models disagree.

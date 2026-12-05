@@ -51,6 +51,7 @@
 
   <main class="ws-host" aria-busy="true">
     <div id="workspaceStatus" class="workspace-status state-empty" role="status">
+      <div id="workspaceStatusFigure" class="ecg-hairline-host" aria-hidden="true"></div>
       <strong id="workspaceStatusTitle">Loading experiment registry…</strong>
       <p id="workspaceStatusDetail" class="hidden"></p>
     </div>
@@ -159,7 +160,7 @@
     <section id="view-experiments" class="ws-view" aria-label="Experiment Explorer">
       <div class="ws-toolbar">
         <div class="tb-group">
-          <input id="expSearchInput" class="ctrl-input" type="text" placeholder="Filter model, ID, calibrator…" style="width:210px;" aria-label="Filter experiments" />
+          <input id="expSearchInput" class="ctrl-input ctrl-input-search" type="text" placeholder="Filter model, ID, calibrator…" aria-label="Filter experiments" />
           <div class="seg-group" id="expTierFilter" role="group" aria-label="Execution tier filter">
             <button class="seg-btn active" data-val="all">All tiers</button>
             <button class="seg-btn" data-val="synthetic_smoke">Synthetic</button>
@@ -347,7 +348,7 @@
           <div class="pane-section-bar">
             <span class="pane-section-title" id="robProbeTitle">Live waveform &amp; model response probe</span>
             <div class="tb-group">
-              <select id="robProbeRecordSelect" class="ctrl-select" style="height:22px;font-size:11px;" aria-label="Probe ECG record"></select>
+              <select id="robProbeRecordSelect" class="ctrl-select ctrl-select-compact" aria-label="Probe ECG record"></select>
               <button id="robOpenInSignalsBtn" class="link-btn">Open 12-lead ↗</button>
             </div>
           </div>
@@ -470,6 +471,7 @@
     </div>
   </div>
 
+  <script src="/ecg_hairline.js"></script>
   <script src="/ecg_canvas.js"></script>
   <script src="/charts.js"></script>
   <script src="/app.js"></script>
