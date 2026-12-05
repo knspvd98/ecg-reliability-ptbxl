@@ -165,3 +165,63 @@ def test_base_config_and_published_sj_aitu_snapshot_integrity() -> None:
     t5 = pd.read_csv(snap_dir / "table_5_gated_decision_effect.csv")
     assert set(t5["perturbation"]) >= {"lead_dropout_single", "random_1_lead_dropout", "partial_flatline"}
     assert float(t5.loc[t5["perturbation"] == "partial_flatline", "gate_rejection_rate"].iloc[0]) == 0.0
+
+
+def test_runner_and_workbench_emit_live_and_batch_input_gate(tmp_path: Path) -> None:
+    from ecg_reliability.experiments.runner import generate_synthetic_ecg_cohort, run_model_experiment
+    from ecg_reliability.workbench.data_access import WorkbenchDataAccess
+
+    cohort = generate_synthetic_ecg_cohort(
+        tmp_path / "synthetic",
+        n_train_patients=8,
+        n_val_patients=4,
+        n_test_patients=4,
+        records_per_patient=2,
+        seed=42,
+    )
+    cfg = load_config("configs/debug.yaml")
+    cfg["training"]["epochs"] = 1
+    cfg["training"]["batch_size"] = 8
+    cfg["training"]["eval_batch_size"] = 8
+    cfg["training"]["num_workers"] = 0
+    runs_root = tmp_path / "runs"
+
+    manifest = run_model_experiment(
+        config=cfg,
+        model_name="simple_cnn",
+        manifest_path=cohort["manifest_path"],
+        execution_tier="synthetic_smoke",
+        runs_root=runs_root,
+        dataset_provenance=cohort,
+        n_bootstrap=20,
+        robustness_limit=6,
+        xai_samples=1,
+    )
+    assert manifest["status"] == "completed"
+    run_id = manifest["run_id"]
+    gated_csv = runs_root / run_id / "robustness" / "gated_decision_summary.csv"
+    assert gated_csv.exists()
+    gated_df = pd.read_csv(gated_csv)
+    assert "random_1_lead_dropout" in set(gated_df["perturbation"])
+    assert "partial_flatline" in set(gated_df["perturbation"])
+    assert float(gated_df.loc[gated_df["perturbation"] == "random_1_lead_dropout", "gate_rejection_rate"].iloc[0]) == 1.0
+    assert float(gated_df.loc[gated_df["perturbation"] == "partial_flatline", "gate_rejection_rate"].iloc[0]) == 0.0
+
+    da = WorkbenchDataAccess(runs_root=runs_root, outputs_root=tmp_path)
+    sigs = da.list_signals(run_id, split="test", limit=2)["records"]
+    ecg_id = sigs[0]["ecg_id"]
+
+    drop_resp = da.apply_live_perturbation(
+        run_id,
+        {"ecg_id": ecg_id, "perturbation": "lead_dropout_single", "params": {"lead_index": 2}},
+    )
+    assert drop_resp["clean_input_gate"]["reject"] is False
+    assert drop_resp["perturbed_input_gate"]["reject"] is True
+    assert drop_resp["perturbed_input_gate"]["missing_lead_indices"] == [2]
+
+    partial_resp = da.apply_live_perturbation(
+        run_id,
+        {"ecg_id": ecg_id, "perturbation": "partial_flatline", "params": {"fraction": 0.5, "lead_index": 2}},
+    )
+    assert partial_resp["perturbed_input_gate"]["reject"] is False
+
