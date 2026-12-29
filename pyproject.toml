@@ -37,6 +37,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+research = ["h5py>=3.10", "requests>=2.31"]
 dev = [
   "pytest>=8.0.0",
   "pytest-cov>=5.0.0",
@@ -53,6 +54,7 @@ include-package-data = true
 include = ["ecg_reliability*"]
 
 [tool.setuptools.package-data]
+"ecg_reliability.models" = ["ECGFounder-LICENSE.txt"]
 "ecg_reliability.workbench" = ["static/*"]
 
 [tool.pytest.ini_options]

@@ -14,6 +14,18 @@
 
 A research pipeline and local workbench for evaluating multi-label classifiers on [PTB-XL v1.0.3](https://physionet.org/content/ptb-xl/1.0.3/). It measures discrimination, checks whether predicted probabilities are calibrated, and evaluates when a model should abstain. It also measures how signal perturbations change predictions and where models disagree.
 
+## ECGFounder on 500 Hz recordings
+
+I compared frozen ECGFounder embeddings with fine-tuning of the last two stages. Both approaches use voltage measurements from the original signal alongside the normalized waveform. The table reports average precision for the PTB-XL LVH label.
+
+| Model | Fold 10 | Site 1 | Site 2 |
+| --- | ---: | ---: | ---: |
+| v2, frozen | **0.7107** | **0.7131** | **0.6527** |
+| v4, balanced training | 0.6863 | 0.6709 | 0.6037 |
+| v5, fine-tuned | 0.6836 | 0.6964 | 0.6276 |
+
+Fine-tuning improved both site results over v4. The earlier v2 model had the highest LVH average precision on all three slices. The site and fold evaluations overlap. The [500 Hz experiments](results/external_validation/README.md) include external results, label definitions, calibration and a separate EchoNext pilot.
+
 ## Research workbench
 
 The workbench reads saved experiment runs and can use local checkpoints for live inference and signal perturbations. Start with the signal explorer to review a 12-lead record, measure intervals and amplitudes, or inspect signal quality.

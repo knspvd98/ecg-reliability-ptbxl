@@ -65,23 +65,14 @@ def main() -> None:
     pd.DataFrame(raw_rows).to_csv(tables_dir / "table_2_model_raw_metrics.csv", index=False)
 
     calibration_rows = []
-    for reports_path in sorted(Path("outputs/calibration").glob("*/reports.json")):
-        model_name = reports_path.parts[-2]
-        reports = _read_json(reports_path)
-        best = reports.get("best_method")
-        for method, payload in reports.items():
-            if method == "best_method":
-                continue
-            calibration_rows.append(
-                {
-                    "model": model_name,
-                    "method": method,
-                    "selected_best_method": method == best,
-                    "macro_ece": payload.get("macro_ece"),
-                    "macro_adaptive_ece": payload.get("macro_adaptive_ece"),
-                    "macro_brier": payload.get("macro_brier"),
-                }
-            )
+    from ecg_reliability.calibration.evidence import held_out_rows
+
+    models = {path.parent.name for path in Path("outputs/calibration").glob("*/reports.json")}
+    models.update(row["model"] for row in raw_rows)
+    if not models:
+        raise ValueError("No held-out calibration evidence")
+    for model in sorted(models):
+        calibration_rows.extend(held_out_rows(Path("outputs/calibration") / model, Path("outputs/predictions") / model))
     pd.DataFrame(calibration_rows).to_csv(tables_dir / "table_3_calibration_comparison.csv", index=False)
 
     decision_rows = []

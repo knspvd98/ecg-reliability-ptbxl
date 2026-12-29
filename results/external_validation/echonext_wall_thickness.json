@@ -1,0 +1,30 @@
+{
+  "scope": "exploratory pilot on 512 records sampled across the published splits",
+  "sampled_test_records": 256,
+  "eligible_test_records": 226,
+  "metrics": {
+    "mae_mm": {
+      "full": 1.6715310023692211,
+      "relative": 1.6863814544411098,
+      "tabular": 1.7139281821730392
+    },
+    "n": 226,
+    "paired": {
+      "full_vs_relative": {
+        "ci95": [
+          -0.0925365182970966,
+          0.06104073644508327
+        ],
+        "difference_mm": -0.014850452071888808
+      },
+      "full_vs_tabular": {
+        "ci95": [
+          -0.16651146611115428,
+          0.08244424388211477
+        ],
+        "difference_mm": -0.04239717980381813
+      }
+    },
+    "patients": 226
+  }
+}

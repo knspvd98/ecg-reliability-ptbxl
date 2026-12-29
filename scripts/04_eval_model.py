@@ -34,6 +34,7 @@ def main() -> None:
     parser.add_argument("--override", action="append", default=[])
     parser.add_argument("--model-name", default=None)
     parser.add_argument("--checkpoint", default=None)
+    parser.add_argument("--stage", choices=["development", "locked", "both"], default="both")
     args = parser.parse_args()
 
     config = load_runtime_config(args.config, args.override)
@@ -48,7 +49,8 @@ def main() -> None:
         configure_torch_runtime(config)
         model, _ = load_torch_model(ckpt, device=device)
 
-    for split in ("val", "test"):
+    splits = {"development": ["val"], "locked": ["test"], "both": ["val", "test"]}
+    for split in splits[args.stage]:
         if model_name == "xgboost":
             outputs = predict_xgboost_model(ckpt, config["data"]["cache_manifest_path"], split=split)
         else:
@@ -62,10 +64,14 @@ def main() -> None:
             )
             outputs = predict_torch_model(model, dataloader, device=device, config=config)
         metrics = compute_classification_metrics(outputs["labels"], outputs["probabilities"])
-        save_prediction_bundle(out_dir, split, outputs["ecg_ids"], outputs["logits"], outputs["probabilities"], outputs["labels"])
+        save_prediction_bundle(
+            out_dir, split, outputs["ecg_ids"], outputs["logits"], outputs["probabilities"], outputs["labels"]
+        )
         save_json(out_dir / f"{split}_metrics_raw.json", metrics)
         save_metrics_csv(out_dir / f"{split}_metrics_raw.csv", metrics)
-        print(f"{model_name} {split}: macro_auroc={metrics['macro_auroc']:.4f} macro_auprc={metrics['macro_auprc']:.4f}")
+        print(
+            f"{model_name} {split}: macro_auroc={metrics['macro_auroc']:.4f} macro_auprc={metrics['macro_auprc']:.4f}"
+        )
 
 
 if __name__ == "__main__":

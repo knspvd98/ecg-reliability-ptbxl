@@ -8,10 +8,14 @@ from ecg_reliability.decision.consistency import apply_norm_consistency_rule, no
 from ecg_reliability.decision.harm import minimal_expected_harm, realized_harm
 
 
-def uncertainty_scores(probabilities: np.ndarray, fn_weights: np.ndarray, fp_weights: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    decisions, min_harm = minimal_expected_harm(probabilities, fn_weights, fp_weights)
-    total_min_harm = min_harm.sum(axis=1)
-    return decisions, total_min_harm
+def uncertainty_scores(
+    probabilities: np.ndarray, fn_weights: np.ndarray, fp_weights: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    decisions, _ = minimal_expected_harm(probabilities, fn_weights, fp_weights)
+    # Preserve raw decisions for conflict counts, but price the action actually taken.
+    acted = apply_norm_consistency_rule(decisions)
+    risk = np.where(acted, (1 - probabilities) * fp_weights, probabilities * fn_weights)
+    return decisions, risk.sum(axis=1)
 
 
 def fit_coverage_thresholds(
@@ -45,13 +49,9 @@ def build_selective_policy_checks(curves: list[dict[str, Any]]) -> dict[str, Any
     sorted_curves = sorted(curves, key=lambda item: float(item["target_coverage"]))
     target_values = [float(item["target_coverage"]) for item in sorted_curves]
     achieved_values = [float(item["coverage"]) for item in sorted_curves]
-    gaps = [
-        abs(target - achieved)
-        for target, achieved in zip(target_values, achieved_values, strict=True)
-    ]
+    gaps = [abs(target - achieved) for target, achieved in zip(target_values, achieved_values, strict=True)]
     coverage_monotonic = all(
-        achieved_values[idx] <= achieved_values[idx + 1]
-        for idx in range(len(achieved_values) - 1)
+        achieved_values[idx] <= achieved_values[idx + 1] for idx in range(len(achieved_values) - 1)
     )
     max_gap = float(max(gaps)) if gaps else 0.0
     return {
@@ -80,9 +80,7 @@ def evaluate_selective_policy(
         accept_mask = uncertainty <= threshold
         coverage = float(accept_mask.mean())
         accepted_risk = float(realized[accept_mask].mean()) if np.any(accept_mask) else float("nan")
-        overall_expected_harm = float(
-            np.where(accept_mask, realized, abstain_cost).mean()
-        )
+        overall_expected_harm = float(np.where(accept_mask, realized, abstain_cost).mean())
         results.append(
             {
                 "target_coverage": float(coverage_key),
@@ -93,10 +91,12 @@ def evaluate_selective_policy(
                 "expected_harm_with_abstain": overall_expected_harm,
                 "abstain_rate": float(1.0 - coverage),
                 "weighted_fn_harm": float(
-                    (((labels == 1) & (base_decisions == 0)).astype(np.float32) * fn_weights)[accept_mask].sum() / max(int(accept_mask.sum()), 1)
+                    (((labels == 1) & (base_decisions == 0)).astype(np.float32) * fn_weights)[accept_mask].sum()
+                    / max(int(accept_mask.sum()), 1)
                 ),
                 "weighted_fp_harm": float(
-                    (((labels == 0) & (base_decisions == 1)).astype(np.float32) * fp_weights)[accept_mask].sum() / max(int(accept_mask.sum()), 1)
+                    (((labels == 0) & (base_decisions == 1)).astype(np.float32) * fp_weights)[accept_mask].sum()
+                    / max(int(accept_mask.sum()), 1)
                 ),
             }
         )
