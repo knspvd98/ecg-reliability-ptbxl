@@ -3,7 +3,7 @@
 </p>
 
 <div align="center">
-  <p><a href="#research-workbench">Workbench</a> &nbsp;·&nbsp; <a href="#evaluation-design">Evaluation design</a> &nbsp;·&nbsp; <a href="#run-locally">Quick start</a> &nbsp;·&nbsp; <a href="#publication-and-license">Publication</a></p>
+  <p><a href="#ptb-xl-results">Results</a> &nbsp;·&nbsp; <a href="#reproduce-the-lvh-experiment">Reproduce</a> &nbsp;·&nbsp; <a href="#research-workbench">Workbench</a> &nbsp;·&nbsp; <a href="#evaluation-design">Evaluation design</a> &nbsp;·&nbsp; <a href="#run-locally">Quick start</a> &nbsp;·&nbsp; <a href="#publication-and-license">Publication</a></p>
   <p>
     <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10 or newer">
     <img src="https://img.shields.io/badge/PyTorch-a34e39?style=flat-square&amp;logo=pytorch&amp;logoColor=white" alt="PyTorch">
@@ -14,17 +14,48 @@
 
 A research pipeline and local workbench for evaluating multi-label classifiers on [PTB-XL v1.0.3](https://physionet.org/content/ptb-xl/1.0.3/). It measures discrimination, checks whether predicted probabilities are calibrated, and evaluates when a model should abstain. It also measures how signal perturbations change predictions and where models disagree.
 
-## ECGFounder on 500 Hz recordings
+## PTB-XL results
 
-I compared frozen ECGFounder embeddings with fine-tuning of the last two stages. Both approaches use voltage measurements from the original signal alongside the normalized waveform. The table reports average precision for the PTB-XL LVH label.
+The frozen ECGFounder model with 40 signal features (v2) achieved **0.7107 average precision** and **0.9482 AUROC** for the LVH label on fold 10. The test set contained 214 positives among 2,198 recordings. The model combines the normalized 500 Hz waveform with measurements from the original millivolt signal.
 
-| Model | Fold 10 | Site 1 | Site 2 |
+| Model | Fold 10 AP | Site 1 AP | Site 2 AP |
 | --- | ---: | ---: | ---: |
 | v2, frozen | **0.7107** | **0.7131** | **0.6527** |
 | v4, balanced training | 0.6863 | 0.6709 | 0.6037 |
 | v5, fine-tuned | 0.6836 | 0.6964 | 0.6276 |
 
-Fine-tuning improved both site results over v4. The earlier v2 model had the highest LVH average precision on all three slices. The site and fold evaluations overlap. The [500 Hz experiments](results/external_validation/README.md) include external results, label definitions, calibration and a separate EchoNext pilot.
+Fine-tuning improved both site results over v4. V2 had the highest LVH average precision on all three slices. The two site evaluations cover 1,492 of the fold 10 records. LVH here is an ECG annotation. The separate EchoNext pilot measured wall thickness by echocardiography.
+
+[Full v2 results](results/external_validation/v2.json) · [External cohorts and label definitions](results/external_validation/README.md) · [EchoNext pilot](results/external_validation/echonext_wall_thickness.json)
+
+## Reproduce the LVH experiment
+
+Set `PTB_ZIP` to the [PTB-XL 1.0.3](https://physionet.org/content/ptb-xl/1.0.3/) archive and `BACKBONE` to the original [12-lead ECGFounder](https://github.com/PKUDigitalHealth/ECGFounder) checkpoint. The archive and weights require separate access. Run from the repository root with Python 3.10 or newer. Use a fresh directory outside the checkout because v2 automatically adds Ningbo records if it finds `ningbo_500hz.npz`.
+
+```sh
+python -m pip install -e .
+DATA=$(mktemp -d)
+python scripts/prepare_ptb500_bundle.py --zip "$PTB_ZIP" \
+  --output "$DATA/ptbxl_500hz.npz"
+python scripts/runpod_ecg_v2.py --checkpoint "$BACKBONE" \
+  --ptbxl-zip "$PTB_ZIP" --data-dir "$DATA" --output-dir "$DATA/v2" --seed 42
+```
+
+The run trains three heads on 6,718 PTB-XL records. Compare the `v2_40` branch in the new report with the archived metrics. The script uses CUDA when available and otherwise runs on CPU. Results can vary across hardware and library versions.
+
+```sh
+python - "$DATA/v2/phase1_ecg_v2_report.json" <<'PY'
+import json, sys
+from pathlib import Path
+
+for path in ("results/external_validation/v2.json", sys.argv[1]):
+    report = json.loads(Path(path).read_text())
+    print(path, "backbone SHA-256", report["checkpoint_sha256"])
+    for cohort in ("fold10", "site1", "site2"):
+        lvh = report["ptbxl"][cohort]["v2_40"]["LVH"]
+        print(cohort, "AP", round(lvh["ap"], 4), "AUROC", round(lvh["auroc"], 4))
+PY
+```
 
 ## Research workbench
 
