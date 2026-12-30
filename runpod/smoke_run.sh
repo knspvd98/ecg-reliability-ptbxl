@@ -31,6 +31,7 @@ for split, n in [("train", 32), ("val", 8), ("test", 8)]:
         rows.append(
             {
                 "ecg_id": idx,
+                "patient_id": idx,
                 "cache_path": str(path),
                 "split": split,
                 "NORM": int(labels[0]),
@@ -66,7 +67,7 @@ COMMON_ARGS=(
 
 "${PYTHON_BIN}" scripts/03_train_torch_model.py "${COMMON_ARGS[@]}" --model-name simple_cnn
 "${PYTHON_BIN}" scripts/04_eval_model.py "${COMMON_ARGS[@]}" --model-name simple_cnn
-"${PYTHON_BIN}" scripts/05_fit_calibration.py --config configs/debug.yaml --model-name simple_cnn
+"${PYTHON_BIN}" scripts/05_fit_calibration.py --config configs/debug.yaml --override data.index_path=outputs/cache/synthetic_smoke_manifest.csv --model-name simple_cnn
 "${PYTHON_BIN}" scripts/06_eval_selective_policy.py --config configs/debug.yaml --model-name simple_cnn --calibration-method best
 "${PYTHON_BIN}" scripts/07_eval_robustness.py "${COMMON_ARGS[@]}" --model-name simple_cnn
 "${PYTHON_BIN}" scripts/08_generate_explanations.py --config configs/debug.yaml --model-name simple_cnn --calibration-method best --synthetic-smoke --override data.cache_manifest_path=outputs/cache/synthetic_smoke_manifest.csv --override explainability.num_samples=2

@@ -102,7 +102,7 @@ def main() -> None:
         )
         model, _ = load_torch_model(profile_dir / "best.pt", device=device)
 
-        def predict_proba(batch: np.ndarray) -> np.ndarray:
+        def predict_proba(batch: np.ndarray, model=model) -> np.ndarray:
             with torch.no_grad():
                 logits = model(torch.tensor(batch, dtype=torch.float32, device=device)).cpu().numpy()
             return sigmoid(logits)
@@ -111,12 +111,8 @@ def main() -> None:
         clean_metrics = compute_classification_metrics(val_labels, clean_probs)
         clean_cal = compute_calibration_report(val_labels, clean_probs)
         stress = evaluate_under_perturbations(val_signals, val_labels, predict_proba, stress_specs)
-        mean_perturbed_auroc = float(
-            np.mean([stress[name]["classification"]["macro_auroc"] for name in stress_specs])
-        )
-        mean_delta_auroc = float(
-            np.mean([stress[name]["delta"]["delta_macro_auroc"] for name in stress_specs])
-        )
+        mean_perturbed_auroc = float(np.mean([stress[name]["classification"]["macro_auroc"] for name in stress_specs]))
+        mean_delta_auroc = float(np.mean([stress[name]["delta"]["delta_macro_auroc"] for name in stress_specs]))
         # Selection criterion: prioritize clean validation macro AUROC with a secondary tie-break on perturbed AUROC
         composite_val_score = float(0.7 * clean_metrics["macro_auroc"] + 0.3 * mean_perturbed_auroc)
         rows.append(

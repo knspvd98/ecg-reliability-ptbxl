@@ -13,10 +13,10 @@ from ecg_reliability.calibration.apply import apply_calibrator, load_calibrator
 from ecg_reliability.config import VALID_CALIBRATION_METHODS
 from ecg_reliability.data.features import compute_engineered_features, compute_signal_quality_indicators
 from ecg_reliability.data.labels import TARGET_LABELS
-from ecg_reliability.decision.input_gate import CompleteMissingLeadGateConfig, inspect_signal_missing_leads
 from ecg_reliability.data.preprocessing import DISPLAY_12_LEAD_NAMES
 from ecg_reliability.decision.consistency import apply_norm_consistency_rule
 from ecg_reliability.decision.harm import weight_arrays
+from ecg_reliability.decision.input_gate import CompleteMissingLeadGateConfig, inspect_signal_missing_leads
 from ecg_reliability.decision.selective import uncertainty_scores
 from ecg_reliability.evaluation.calibration_metrics import reliability_bins
 from ecg_reliability.evaluation.thresholding import sigmoid
@@ -192,7 +192,9 @@ class WorkbenchDataAccess:
         for idx, eid in enumerate(ecg_ids):
             mapping[int(eid)] = {
                 "raw_probabilities": {TARGET_LABELS[k]: float(raw_probs[idx, k]) for k in range(len(TARGET_LABELS))},
-                "calibrated_probabilities": {TARGET_LABELS[k]: float(cal_probs[idx, k]) for k in range(len(TARGET_LABELS))},
+                "calibrated_probabilities": {
+                    TARGET_LABELS[k]: float(cal_probs[idx, k]) for k in range(len(TARGET_LABELS))
+                },
                 "true_labels": [TARGET_LABELS[k] for k in range(len(TARGET_LABELS)) if int(labels[idx, k]) == 1],
                 "calibration_method": best_cal if has_calibrated_predictions else None,
             }
@@ -211,9 +213,13 @@ class WorkbenchDataAccess:
             records.append(
                 {
                     "ecg_id": eid,
-                    "patient_id": int(row["patient_id"]) if "patient_id" in row.index and pd.notna(row["patient_id"]) else None,
+                    "patient_id": int(row["patient_id"])
+                    if "patient_id" in row.index and pd.notna(row["patient_id"])
+                    else None,
                     "split": str(row["split"]) if "split" in row.index else "unknown",
-                    "strat_fold": int(row["strat_fold"]) if "strat_fold" in row.index and pd.notna(row["strat_fold"]) else None,
+                    "strat_fold": int(row["strat_fold"])
+                    if "strat_fold" in row.index and pd.notna(row["strat_fold"])
+                    else None,
                     "age": int(row["age"]) if "age" in row.index and pd.notna(row["age"]) else None,
                     "sex": int(row["sex"]) if "sex" in row.index and pd.notna(row["sex"]) else None,
                     "true_labels": true_labels,
@@ -257,7 +263,9 @@ class WorkbenchDataAccess:
             "num_leads": int(signal.shape[0]),
             "num_samples": int(signal.shape[1]),
             "lead_names": DISPLAY_12_LEAD_NAMES[: signal.shape[0]],
-            "amplitude_unit": str(row["amplitude_unit"]) if "amplitude_unit" in row.index else ("normalized_sd" if normalize_flag else "mV"),
+            "amplitude_unit": str(row["amplitude_unit"])
+            if "amplitude_unit" in row.index
+            else ("normalized_sd" if normalize_flag else "mV"),
             "normalize_per_lead": normalize_flag,
             "execution_tier": manifest.get("execution_tier"),
             "preprocessing_fingerprint": manifest.get("preprocessing_fingerprint"),
@@ -266,7 +274,9 @@ class WorkbenchDataAccess:
 
     def get_signal_detail(self, run_id: str, ecg_id: int) -> dict[str, Any]:
         signal, meta, manifest = self._load_signal_array(run_id, ecg_id)
-        sqi = compute_signal_quality_indicators(signal, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"])
+        sqi = compute_signal_quality_indicators(
+            signal, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"]
+        )
         pred_map = self._load_test_prediction_map(run_id, manifest)
         return sanitize_json(
             {
@@ -333,7 +343,9 @@ class WorkbenchDataAccess:
                 "threshold": thresh_val,
                 "uncertainty": float(uncertainty[0]),
                 "action": "ACCEPT" if accepted else "ABSTAIN",
-                "accepted_labels": [TARGET_LABELS[k] for k in range(len(TARGET_LABELS)) if int(consistent_dec[0, k]) == 1],
+                "accepted_labels": [
+                    TARGET_LABELS[k] for k in range(len(TARGET_LABELS)) if int(consistent_dec[0, k]) == 1
+                ],
             }
 
         return {
@@ -352,8 +364,12 @@ class WorkbenchDataAccess:
         params.setdefault("seed", 42)
         perturbed = apply_perturbation(signal, perturbation_name, **params)
 
-        clean_sqi = compute_signal_quality_indicators(signal, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"])
-        pert_sqi = compute_signal_quality_indicators(perturbed, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"])
+        clean_sqi = compute_signal_quality_indicators(
+            signal, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"]
+        )
+        pert_sqi = compute_signal_quality_indicators(
+            perturbed, sampling_rate=meta["sampling_rate_hz"], lead_names=meta["lead_names"]
+        )
         gate_cfg = CompleteMissingLeadGateConfig.from_config(
             (manifest.get("config_snapshot") or {}).get("decision", {}).get("input_gate")
         )
@@ -428,18 +444,25 @@ class WorkbenchDataAccess:
                 labels = np.load(directory / "labels.npy")
             except FileNotFoundError:
                 return None
-            if probabilities.shape != labels.shape or probabilities.ndim != 2 or probabilities.shape[1] != len(TARGET_LABELS):
+            if (
+                probabilities.shape != labels.shape
+                or probabilities.ndim != 2
+                or probabilities.shape[1] != len(TARGET_LABELS)
+            ):
                 raise ValueError(f"Invalid test prediction bundle: {directory}")
             return (labels, probabilities) if probabilities.size else None
 
         raw_test = read_bundle(run_dir / "predictions" / "raw" / "test")
         active_test = (
-            raw_test if active_method == "raw"
+            raw_test
+            if active_method == "raw"
             else read_bundle(run_dir / "predictions" / "calibrated" / active_method / "test")
         )
-        num_bins = int((manifest.get("config_snapshot") or {}).get("calibration", {}).get(
-            "num_bins", (saved_rel_bins or {}).get("num_bins", 10)
-        ))
+        num_bins = int(
+            (manifest.get("config_snapshot") or {})
+            .get("calibration", {})
+            .get("num_bins", (saved_rel_bins or {}).get("num_bins", 10))
+        )
         saved_matches = binning == "uniform" and (saved_rel_bins or {}).get("best_method") == active_method
         saved_classes = (saved_rel_bins or {}).get("per_class", {}) if saved_matches else {}
         if saved_classes and active_test is None:
@@ -451,7 +474,8 @@ class WorkbenchDataAccess:
             saved = saved_classes.get(label, {})
             raw_bins = (
                 reliability_bins(*raw_test, class_index=idx, num_bins=num_bins, adaptive=binning == "adaptive")
-                if raw_test is not None else saved.get("raw")
+                if raw_test is not None
+                else saved.get("raw")
             )
             active_bins = saved.get("calibrated")
             if active_test is not None:
@@ -463,20 +487,28 @@ class WorkbenchDataAccess:
                     "positive_counts": pos_hist.tolist(),
                     "negative_counts": neg_hist.tolist(),
                 }
-                active_bins = raw_bins if active_method == "raw" else reliability_bins(
-                    labels, probs, class_index=idx, num_bins=num_bins, adaptive=binning == "adaptive"
+                active_bins = (
+                    raw_bins
+                    if active_method == "raw"
+                    else reliability_bins(
+                        labels, probs, class_index=idx, num_bins=num_bins, adaptive=binning == "adaptive"
+                    )
                 )
             if raw_bins or active_bins:
                 computed_bins[label] = {"raw": raw_bins, "calibrated": active_bins}
 
-        rel_bins = {
-            "split": "test",
-            "best_method": best_cal,
-            "active_method": active_method,
-            "binning": binning,
-            "num_bins": num_bins,
-            "per_class": computed_bins,
-        } if computed_bins else None
+        rel_bins = (
+            {
+                "split": "test",
+                "best_method": best_cal,
+                "active_method": active_method,
+                "binning": binning,
+                "num_bins": num_bins,
+                "per_class": computed_bins,
+            }
+            if computed_bins
+            else None
+        )
 
         return sanitize_json(
             {
@@ -538,7 +570,9 @@ class WorkbenchDataAccess:
             for npy in sorted(xai_dir.glob("ecg_*_ig.npy")):
                 parts = npy.stem.split("_")
                 if len(parts) >= 4:
-                    saved_items.append({"ecg_id": int(parts[1]), "target_label": parts[2].upper(), "stem": "_".join(parts[:3])})
+                    saved_items.append(
+                        {"ecg_id": int(parts[1]), "target_label": parts[2].upper(), "stem": "_".join(parts[:3])}
+                    )
 
         selected_ecg = ecg_id
         selected_label = target_label.upper() if target_label else None
@@ -567,12 +601,21 @@ class WorkbenchDataAccess:
                         attr_arr = compute_gradient_x_input(model, sig_t, target_class=t_cls).cpu().numpy()[0]
                     elif method == "occlusion":
                         window = min(100, signal.shape[-1])
-                        attr_arr = compute_occlusion(
-                            model, sig_t, target_class=t_cls,
-                            sliding_window_shapes=(1, window), strides=(1, max(1, window // 2)),
-                        ).cpu().numpy()[0]
+                        attr_arr = (
+                            compute_occlusion(
+                                model,
+                                sig_t,
+                                target_class=t_cls,
+                                sliding_window_shapes=(1, window),
+                                strides=(1, max(1, window // 2)),
+                            )
+                            .cpu()
+                            .numpy()[0]
+                        )
                     else:
-                        attr_arr = compute_integrated_gradients(model, sig_t, target_class=t_cls, steps=16).cpu().numpy()[0]
+                        attr_arr = (
+                            compute_integrated_gradients(model, sig_t, target_class=t_cls, steps=16).cpu().numpy()[0]
+                        )
                     source = "computed_on_demand_from_checkpoint"
             except FileNotFoundError as exc:
                 unavailable_reason = str(exc)
@@ -589,7 +632,11 @@ class WorkbenchDataAccess:
                     "signal": signal.tolist(),
                     "attribution": attr_arr.tolist(),
                     "lead_importance": [
-                        {"lead": meta["lead_names"][i], "share": float(lead_imp[i] / total_imp), "abs_sum": float(lead_imp[i])}
+                        {
+                            "lead": meta["lead_names"][i],
+                            "share": float(lead_imp[i] / total_imp),
+                            "abs_sum": float(lead_imp[i]),
+                        }
                         for i in range(len(meta["lead_names"]))
                     ],
                 }

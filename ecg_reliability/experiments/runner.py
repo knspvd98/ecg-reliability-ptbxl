@@ -11,7 +11,7 @@ import torch
 
 from ecg_reliability.calibration.apply import (
     apply_calibrator,
-    evaluate_calibration_methods,
+    cross_fit,
     save_calibrator,
     select_best_method,
 )
@@ -88,7 +88,9 @@ ALL_SUITES = (
 
 # Lead scaling matrix for synthetic PQRST morphology (I, II, III, aVR, aVL, aVF, V1..V6)
 _LEAD_R_SCALE = np.array([0.75, 1.15, 0.45, -0.95, 0.35, 0.80, -0.35, 0.25, 0.65, 1.10, 1.25, 1.00], dtype=np.float32)
-_LEAD_S_SCALE = np.array([-0.15, -0.20, -0.10, 0.15, -0.10, -0.15, -0.95, -0.80, -0.45, -0.20, -0.10, -0.05], dtype=np.float32)
+_LEAD_S_SCALE = np.array(
+    [-0.15, -0.20, -0.10, 0.15, -0.10, -0.15, -0.95, -0.80, -0.45, -0.20, -0.10, -0.05], dtype=np.float32
+)
 _LEAD_T_SCALE = np.array([0.22, 0.32, 0.12, -0.28, 0.12, 0.22, -0.05, 0.25, 0.35, 0.38, 0.32, 0.24], dtype=np.float32)
 _LEAD_P_SCALE = np.array([0.10, 0.16, 0.06, -0.14, 0.05, 0.11, 0.04, 0.08, 0.09, 0.10, 0.09, 0.08], dtype=np.float32)
 
@@ -268,7 +270,9 @@ def generate_synthetic_ecg_cohort(
     return summary
 
 
-def _build_signal_batch(manifest_path: str | Path, split: str, limit: int | None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def _build_signal_batch(
+    manifest_path: str | Path, split: str, limit: int | None
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     dataset = CachedECGDataset(manifest_path, split=split, limit=limit)
     signals, labels, ids = [], [], []
     for idx in range(len(dataset)):
@@ -317,7 +321,11 @@ def run_model_experiment(
     ds_prov = {
         "manifest_path": str(manifest_path),
         "n_records": int(len(manifest_df)),
-        "split_counts": {s: int((manifest_df["split"] == s).sum()) for s in ("train", "val", "test") if "split" in manifest_df.columns},
+        "split_counts": {
+            s: int((manifest_df["split"] == s).sum())
+            for s in ("train", "val", "test")
+            if "split" in manifest_df.columns
+        },
         "patient_overlap_report": overlap,
         "preprocessing_fingerprint": compute_preprocessing_fingerprint(run_config),
         **(dataset_provenance or {}),
@@ -334,7 +342,9 @@ def run_model_experiment(
             dataset_provenance=ds_prov,
             model_identity={
                 "model_name": model_name,
-                "hyperparameters": copy.deepcopy(run_config["xgboost"] if model_name == "xgboost" else run_config["model"]),
+                "hyperparameters": copy.deepcopy(
+                    run_config["xgboost"] if model_name == "xgboost" else run_config["model"]
+                ),
             },
             run_id=run_id,
             runs_root=runs_root,
@@ -364,9 +374,17 @@ def run_model_experiment(
                 }
                 run_manifest["artifacts"]["training_runtime_report"] = str(ckpt_dir / "training_runtime_report.json")
                 run_manifest["model_identity"]["n_estimators"] = int(run_config["xgboost"]["n_estimators"])
-                mark_stage_status(run_manifest, "training", "completed", details={"runtime_report": train_res["runtime_report"]}, runs_root=runs_root)
+                mark_stage_status(
+                    run_manifest,
+                    "training",
+                    "completed",
+                    details={"runtime_report": train_res["runtime_report"]},
+                    runs_root=runs_root,
+                )
             else:
-                resume_ckpt = ckpt_dir / "last.pt" if (resume_run_id is not None and (ckpt_dir / "last.pt").exists()) else None
+                resume_ckpt = (
+                    ckpt_dir / "last.pt" if (resume_run_id is not None and (ckpt_dir / "last.pt").exists()) else None
+                )
                 limit = run_config["data"].get("debug_max_records")
                 train_res = fit_torch_model(
                     config=run_config,
@@ -422,8 +440,12 @@ def run_model_experiment(
                 outputs = predict_torch_model(torch_model, loader, device=device, config=run_config)
             split_outputs[split] = outputs
             metrics = compute_classification_metrics(outputs["labels"], outputs["probabilities"])
-            cal_raw = compute_calibration_report(outputs["labels"], outputs["probabilities"], num_bins=int(run_config["calibration"]["num_bins"]))
-            save_prediction_bundle(pred_raw_dir, split, outputs["ecg_ids"], outputs["logits"], outputs["probabilities"], outputs["labels"])
+            cal_raw = compute_calibration_report(
+                outputs["labels"], outputs["probabilities"], num_bins=int(run_config["calibration"]["num_bins"])
+            )
+            save_prediction_bundle(
+                pred_raw_dir, split, outputs["ecg_ids"], outputs["logits"], outputs["probabilities"], outputs["labels"]
+            )
             save_json(pred_raw_dir / f"{split}_metrics_raw.json", metrics)
             save_metrics_csv(pred_raw_dir / f"{split}_metrics_raw.csv", metrics)
             run_manifest["metrics"][f"raw_{split}"] = {**metrics, **cal_raw}
@@ -442,7 +464,10 @@ def run_model_experiment(
             current_stage = "calibration"
             methods = list(run_config["calibration"]["methods"])
             num_bins = int(run_config["calibration"]["num_bins"])
-            cal_results = evaluate_calibration_methods(methods, val_out["logits"], val_out["labels"], num_bins=num_bins)
+            groups = _extract_patient_clusters(manifest_path, val_out["ecg_ids"])
+            if groups is None:
+                raise ValueError("Calibration requires patient identifiers")
+            cal_results = cross_fit(methods, val_out["logits"], val_out["labels"], groups, num_bins)
             best_cal_method = select_best_method(cal_results)
             best_calibrator = cal_results[best_cal_method]["calibrator"]
             val_reports = {m: payload["report"] for m, payload in cal_results.items()}
@@ -456,7 +481,11 @@ def run_model_experiment(
             for method, payload in cal_results.items():
                 save_calibrator(cal_dir / f"{method}.pkl", method, payload["calibrator"], payload["report"])
                 for split_name, bundle in split_outputs.items():
-                    cprobs = apply_calibrator(payload["calibrator"], bundle["logits"])
+                    cprobs = (
+                        payload["oof"]
+                        if split_name == "val"
+                        else apply_calibrator(payload["calibrator"], bundle["logits"])
+                    )
                     if split_name == "test":
                         test_reports[method] = compute_calibration_report(bundle["labels"], cprobs, num_bins=num_bins)
                     if method == best_cal_method:
@@ -464,14 +493,25 @@ def run_model_experiment(
                             val_cal_probs = cprobs
                         else:
                             test_cal_probs = cprobs
-                    save_prediction_bundle(pred_cal_dir / method, split_name, bundle["ecg_ids"], bundle["logits"], cprobs, bundle["labels"])
+                    save_prediction_bundle(
+                        pred_cal_dir / method, split_name, bundle["ecg_ids"], bundle["logits"], cprobs, bundle["labels"]
+                    )
 
             # Precompute reliability diagram bins on held-out test split (raw vs best calibrated)
-            rel_payload: dict[str, Any] = {"split": "test", "best_method": best_cal_method, "num_bins": num_bins, "per_class": {}}
+            rel_payload: dict[str, Any] = {
+                "split": "test",
+                "best_method": best_cal_method,
+                "num_bins": num_bins,
+                "per_class": {},
+            }
             for cls_idx, label in enumerate(TARGET_LABELS):
                 rel_payload["per_class"][label] = {
-                    "raw": reliability_bins(test_out["labels"], test_out["probabilities"], class_index=cls_idx, num_bins=num_bins),
-                    "calibrated": reliability_bins(test_out["labels"], test_cal_probs, class_index=cls_idx, num_bins=num_bins),
+                    "raw": reliability_bins(
+                        test_out["labels"], test_out["probabilities"], class_index=cls_idx, num_bins=num_bins
+                    ),
+                    "calibrated": reliability_bins(
+                        test_out["labels"], test_cal_probs, class_index=cls_idx, num_bins=num_bins
+                    ),
                 }
             save_json(cal_dir / "test_reports.json", test_reports)
             save_json(cal_dir / "reliability_bins.json", rel_payload)
@@ -492,7 +532,9 @@ def run_model_experiment(
             run_manifest["artifacts"]["calibration_reports"] = str(cal_dir / "reports.json")
             run_manifest["artifacts"]["calibration_test_reports"] = str(cal_dir / "test_reports.json")
             run_manifest["artifacts"]["reliability_bins"] = str(cal_dir / "reliability_bins.json")
-            mark_stage_status(run_manifest, "calibration", "completed", details={"best_method": best_cal_method}, runs_root=runs_root)
+            mark_stage_status(
+                run_manifest, "calibration", "completed", details={"best_method": best_cal_method}, runs_root=runs_root
+            )
 
         # 4. Validation-only Selective Prediction
         thresholds_dict: dict[str, float] | None = None
@@ -565,7 +607,9 @@ def run_model_experiment(
                 )
                 rob_results["decision_layer_available"] = True
                 rob_results["decision_layer"] = dec_rob
-                pd.DataFrame(dec_rob.get("decision_delta_summary", [])).to_csv(rob_dir / "decision_delta_summary.csv", index=False)
+                pd.DataFrame(dec_rob.get("decision_delta_summary", [])).to_csv(
+                    rob_dir / "decision_delta_summary.csv", index=False
+                )
 
                 gate_cfg_raw = run_config.get("decision", {}).get("input_gate", {"enabled": True})
                 if bool(gate_cfg_raw.get("enabled", True)):
@@ -626,19 +670,35 @@ def run_model_experiment(
                 gx_t = compute_gradient_x_input(torch_model, sig_t, target_class=t_cls)
                 occ_np = None
                 if t_idx == 0:
-                    occ_t = compute_occlusion(torch_model, sig_t, target_class=t_cls, sliding_window_shapes=(1, 100), strides=(1, 50))
+                    occ_t = compute_occlusion(
+                        torch_model, sig_t, target_class=t_cls, sliding_window_shapes=(1, 100), strides=(1, 50)
+                    )
                     occ_np = occ_t.cpu().numpy()[0]
 
                 ig_np = ig_t.cpu().numpy()[0]
                 gx_np = gx_t.cpu().numpy()[0]
                 noisy = gaussian_noise(sig_np, std=0.05, seed=int(run_config["project"]["seed"]))
                 dropped = lead_dropout_single(sig_np, lead_index=0)
-                ig_noisy = compute_integrated_gradients(
-                    torch_model, torch.tensor(noisy[None, ...], dtype=torch.float32, device=device), target_class=t_cls, steps=12
-                ).cpu().numpy()[0]
-                ig_dropped = compute_integrated_gradients(
-                    torch_model, torch.tensor(dropped[None, ...], dtype=torch.float32, device=device), target_class=t_cls, steps=12
-                ).cpu().numpy()[0]
+                ig_noisy = (
+                    compute_integrated_gradients(
+                        torch_model,
+                        torch.tensor(noisy[None, ...], dtype=torch.float32, device=device),
+                        target_class=t_cls,
+                        steps=12,
+                    )
+                    .cpu()
+                    .numpy()[0]
+                )
+                ig_dropped = (
+                    compute_integrated_gradients(
+                        torch_model,
+                        torch.tensor(dropped[None, ...], dtype=torch.float32, device=device),
+                        target_class=t_cls,
+                        steps=12,
+                    )
+                    .cpu()
+                    .numpy()[0]
+                )
 
                 stem = f"ecg_{eid}_{t_label.lower()}"
                 atomic_save_npy(xai_dir / f"{stem}_ig.npy", ig_np.astype(np.float32))
@@ -773,7 +833,9 @@ def run_benchmark_comparison(
             run_dir = Path(runs_root) / manifest["run_id"]
             best_cal = manifest.get("metrics", {}).get("selected_calibration_method")
             cal_test = run_dir / "predictions" / "calibrated" / str(best_cal) / "test" if best_cal else None
-            src_dir = cal_test if (cal_test is not None and cal_test.exists()) else (run_dir / "predictions" / "raw" / "test")
+            src_dir = (
+                cal_test if (cal_test is not None and cal_test.exists()) else (run_dir / "predictions" / "raw" / "test")
+            )
             pred_bundles[model_name] = {
                 "ecg_ids": np.load(src_dir / "ecg_ids.npy"),
                 "probabilities": np.load(src_dir / "probabilities.npy"),
